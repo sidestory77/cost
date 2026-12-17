@@ -662,7 +662,8 @@ public final class Database extends SQLiteOpenHelper {
         db.beginTransaction();
         try {
             JSONObject previous = id > 0 ? transaction(id) : null;
-            if (id > 0 && previous == null) throw new IllegalArgumentException("Transaction no longer exists");
+            boolean restoring = input.optBoolean("restore");
+            if (id > 0 && previous == null && !restoring) throw new IllegalArgumentException("Transaction no longer exists");
             ContentValues values = new ContentValues();
             values.put("date", date);
             values.put("kind", kind);
@@ -951,6 +952,8 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     public long restoreTransaction(JSONObject input) throws JSONException {
-        return saveTransaction(new JSONObject(input.toString()));
+        JSONObject restored = new JSONObject(input.toString());
+        restored.put("restore", true);
+        return saveTransaction(restored);
     }
 }
