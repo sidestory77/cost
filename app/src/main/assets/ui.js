@@ -132,6 +132,7 @@
             direction: old.direction || '',
             wxId: old.wxId || '',
             fallbackKey: old.fallbackKey || '',
+            originalWxId: old.originalWxId || '',
             flow: old.flow || '',
             fromAccount: old.fromAccount || '',
             toAccount: old.toAccount || '',
