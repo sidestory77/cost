@@ -3,7 +3,7 @@
         '拾账': 'Pocket Ledger', '首页': 'Home', '交易': 'Transactions', '记一笔': 'Add entry', '报表': 'Reports', '设置': 'Settings',
         '交易记录': 'Transactions', '收支报表': 'Reports', '分类消费': 'By category', '账户': 'Accounts', '管理': 'Manage',
         '导入微信账单': 'Import WeChat bill', '添加账户': 'Add account', '账户余额': 'Account balance', '当前余额': 'Current balance',
-        '留空表示未设置': 'Leave blank to keep unset', '余额起算日期': 'Balance starts on', '父分类（可选）': 'Parent category (optional)',
+        '留空表示未设置': 'Leave blank to keep unset', '余额起算时间（北京时间）': 'Start time (China time)', '父分类（可选）': 'Parent category (optional)',
         '顶级分类': 'Top-level category', '分类名称': 'Category name', '新增分类': 'Add category', '分类预算': 'Category budgets',
         '月度预算': 'Monthly budget', '保存预算': 'Save budget', '保存': 'Save', '保存账户': 'Save account', '取消': 'Cancel',
         '导入预览': 'Import preview', '新增': 'New', '重复': 'Duplicates', '失败跳过': 'Skipped', '待确认': 'Review', '异常行': 'Errors',
@@ -22,143 +22,377 @@
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection'
     };
 
-    function currentLanguage() {
-        return state.prefs && state.prefs.language === 'en';
-    }
-
-    function translateLabel(value) {
-        const text = value.trim();
-        const language = currentLanguage() ? 'en' : 'zh';
-        return (I[language] && I[language][text]) || (currentLanguage() ? (translations[text] || text) : text);
-    }
-
-    function trText(value) {
-        const text = value.trim();
-        const language = currentLanguage() ? 'en' : 'zh';
-        return (I[language] && I[language][text]) || (currentLanguage() ? (translations[text] || text) : text);
-    }
-
-    window.monthTransactions = function () {
-        const start = monthStart();
-        const end = monthEnd();
-        return state.transactions.filter(function (transaction) {
-            return transaction.date >= start && transaction.date < end;
-        });
+    const labels = {
+        net: '本月结余', income: '收入', expense: '支出', budgetUse: '月预算使用', importWx: '导入微信账单',
+        addEntry: '记一笔', categories: '分类消费', accounts: '账户', transactions: '交易记录', reports: '收支报表',
+        settings: '设置', privacy: '所有记账数据仅保存在本机，不使用网络服务或遥测。'
     };
-
-    function updateLanguage() {
-        document.documentElement.lang = currentLanguage() ? 'en' : 'zh-CN';
-        if (currentLanguage()) document.title = 'Pocket Ledger';
-        else document.title = '拾账';
-        document.querySelectorAll('[data-key]').forEach(function (element) { element.textContent = trText(element.dataset.key); });
-        document.querySelectorAll('.section-title,.eyebrow,.chart-card h3,.field label').forEach(function (element) {
-            if (!element.dataset.label) element.dataset.label = element.textContent.trim();
-            if (element.children.length === 0) element.textContent = translateLabel(element.dataset.label);
-        });
-        document.querySelectorAll('.setting-row').forEach(function (element) {
-            const labelNode = Array.from(element.childNodes).find(function (node) { return node.nodeType === Node.TEXT_NODE && node.textContent.trim(); });
-            if (!labelNode) return;
-            if (!element.dataset.label) element.dataset.label = labelNode.textContent.trim();
-            labelNode.textContent = translateLabel(element.dataset.label) + ' ';
-        });
-        document.querySelectorAll('button').forEach(function (button) {
-            if (button.children.length === 0) {
-                if (!button.dataset.label) button.dataset.label = button.textContent.trim();
-                button.textContent = translateLabel(button.dataset.label);
-            }
-        });
-        const languageValue = document.getElementById('languageValue');
-        if (languageValue) languageValue.textContent = currentLanguage() ? 'English' : '中文';
+    Object.assign(translations, {
+        '本月概览': 'MONTHLY OVERVIEW', '分类管理': 'Manage categories', '＋ 添加账户': '＋ Add account', '应用': 'Apply',
+        '批量指定分类': 'Set category', '批量修改类型': 'Change type', '取消选择': 'Deselect', '交易记录': 'Transactions',
+        '收支报表': 'Reports', '所有记账数据仅保存在本机，不使用网络服务或遥测。': 'Your ledger stays on this device. No network access or telemetry.',
+        '撤销失败': 'Could not undo deletion', '账户金额无效或名称为空': 'Check the account name and amount',
+        '请核对原消费日期和剩余可退金额': 'Check the purchase date and remaining refundable amount',
+        '请先检查已关联的退款': 'Check linked refunds before changing this purchase',
+        '无法读取账单，请确认是微信导出的 .xlsx 文件。': 'Choose a WeChat bill in .xlsx format.',
+        '无法读取这张小票图片。': 'Could not open the receipt image.', '修正内容无效': 'Check the corrected fields',
+        '无法批量修改交易': 'Could not update the selected transactions', '请检查金额、日期和账户': 'Check amount, date and account'
+    });
+    const icons = {'餐饮':'🍜','交通':'🚇','购物':'🛍','校园/学习':'📚','居住/通讯':'🏠','医疗':'✚','娱乐':'🎧','人情往来':'🎁','其他':'◈'};
+    const selection = new Set();
+    const deleted = [];
+    let state = {transactions: [], accounts: [], categories: [], errors: [], prefs: {language: 'zh'}};
+    let page = 'home', filter = '全部', period = 'month', periodOffset = 0, reportDrillCategory = '';
+    let pendingDelete = null, restoring = false, importing = false, imageTarget = null, toastTimer;
+    let currentReport = '';
+    const el = id => document.getElementById(id);
+    const currentLanguage = () => state.prefs.language === 'en';
+    const pick = (zh, en) => currentLanguage() ? en : zh;
+    function trText(text) {
+        return currentLanguage() && Object.prototype.hasOwnProperty.call(translations, text) ? translations[text] : text;
     }
+    function esc(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
+    }
+    function money(value) {
+        return '¥' + Number(value || 0).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+    window.native = function (method, ...args) {
+        if (window.Ledger && Ledger[method]) return Ledger[method].apply(Ledger, args);
+        toast(pick('请在 Android App 内使用', 'Open the Android app to continue'), true);
+    }
+    function toast(message, error) {
+        clearTimeout(toastTimer);
+        el('toast').textContent = message;
+        el('toast').className = 'toast show' + (error ? ' error' : '');
+        toastTimer = setTimeout(() => { el('toast').className = 'toast'; }, 2800);
+    }
+    function show(html) {
+        el('sheet').innerHTML = html;
+        el('modal').className = 'modal-backdrop show';
+        el('sheet').scrollTop = 0;
+    }
+    window.closeModal = function () {
+        if (importing || (el('saveEntryButton') && el('saveEntryButton').disabled)) return;
+        if (el('confirmImport')) native('cancelImport');
+        const hasReceipt = !!el('receiptRef');
+        el('modal').className = 'modal-backdrop';
+        el('sheet').innerHTML = '';
+        if (hasReceipt) updateReceiptRetention();
+    };
+    function updateLanguage() {
+        document.documentElement.lang = pick('zh-CN', 'en');
+        document.title = trText('拾账');
+        document.querySelectorAll('[data-key]').forEach(element => {
+            element.textContent = trText(labels[element.dataset.key] || element.dataset.key);
+        });
+        document.querySelectorAll('.section-title:not([data-key]),.eyebrow,.chart-card h3:not([id]):not([data-key]),.top button,.section-head button,.subhead button,.toolbar button,#customRange button,.setting-row').forEach(element => {
+            const node = Array.from(element.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+            if (!node) return;
+            if (!element.dataset.label) element.dataset.label = node.textContent.trim();
+            node.textContent = trText(element.dataset.label);
+        });
+        el('languageValue').textContent = pick('中文', 'English');
+    }
+    window.today = function () {
+        return state.today || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+    }
+    function monthStart(offset = 0) {
+        const date = new Date(today() + 'T12:00:00');
+        date.setMonth(date.getMonth() + offset, 1);
+        return localDate(date);
+    }
+    function monthEnd(offset = 0) { return monthStart(offset + 1); }
+    function monthTotals() {
+        const start = monthStart(), end = monthEnd();
+        let expense = 0, income = 0;
+        const categories = new Map();
+        for (const row of state.transactions) {
+            if (row.date < start || row.date >= end) continue;
+            const amount = Math.round(row.amount * 100);
+            if (row.kind === '收入' && row.status !== '待确认') income += amount;
+            if (row.kind !== '支出' && !(row.kind === '退款' && row.originalId)) continue;
+            const spent = row.kind === '支出' ? amount : -amount;
+            const name = row.category || '待确认';
+            categories.set(name, (categories.get(name) || 0) + spent);
+            expense += spent;
+        }
+        return {income: income / 100, expense: expense / 100, categories};
+    }
+    function categoryRow(name, amount, max) {
+        const width = max ? Math.max(0, 100 * amount / max) : 0;
+        const bar = max && width ? '<div class="barline"><i style="width:' + width + '%"></i></div>' : '';
+        return '<button class="category-row" data-category="' + esc(name) + '" onclick="categoryDrill(this.dataset.category)">' +
+            '<span class="cat-icon">' + (icons[name] || '◈') + '</span><div class="cat-name">' + esc(trText(name)) + bar +
+            '</div><div class="cat-amount">' + money(amount) + ' ›</div></button>';
+    }
+    function home() {
+        const {expense, income, categories} = monthTotals();
+        el('homeMonth').textContent = new Date(today() + 'T12:00:00').toLocaleDateString(pick('zh-CN', 'en-US'), {year:'numeric', month:'long'});
+        el('incomeAmount').textContent = money(income);
+        el('expenseAmount').textContent = money(expense);
+        el('netAmount').textContent = money(income - expense);
+        const balances = state.accounts.filter(a => a.balance != null);
+        el('balanceSummary').textContent = balances.length ? pick('余额 ', 'Balance ') + money(balances.reduce((sum, a) => sum + a.balance, 0)) : trText('余额未设置');
+        const budget = state.totalBudget;
+        const ratio = budget ? Math.max(0, expense / budget * 100) : 0;
+        el('budgetCaption').textContent = budget ? Math.round(ratio) + '% · ' + money(expense) + ' / ' + money(budget) : trText('未设置预算');
+        el('budgetProgress').style.width = Math.min(100, ratio) + '%';
+        const rank = Array.from(categories).sort((a, b) => b[1] - a[1]);
+        el('categoryRanking').innerHTML = rank.map(([name, cents]) => categoryRow(name, cents / 100, Math.max(0, rank[0][1] / 100))).join('') ||
+            '<div class="empty">' + pick('暂无分类支出', 'No spending this month') + '</div>';
+        el('homeAccounts').innerHTML = accountCards();
+        renderCategoryBudgets();
+    }
+    function accountCards() {
+        return state.accounts.map(accountCard).join('') || '<button class="account-card" onclick="openAccount()">＋ ' + trText('添加账户') + '</button>';
+    }
+    function settings() {
+        el('accountSettings').innerHTML = accountCards();
+        el('settingsBudget').textContent = state.totalBudget ? money(state.totalBudget) + ' ›' : '›';
+        el('errorCount').textContent = state.errors.length + ' ›';
+    }
+    function render() {
+        updateLanguage();
+        if (page === 'home') home();
+        if (page === 'settings') settings();
+        if (page === 'transactions') renderTransactions();
+        if (page === 'reports') loadReport();
+    }
+    window.openEntry = () => entry({});
+    window.openImport = () => native('importFile');
 
-        window.accountCard = function (account) {
-        return '<div class="account-card" data-account="' + esc(account.name) + '" onclick="openAccount(this.dataset.account)"><span>' + esc(account.name) + '</span><b>' + (account.balance == null ? (currentLanguage() ? 'Not set' : '未设置') : money(account.balance)) + '</b></div>';
+    window.accountCard = function (account) {
+        return '<button class="account-card" data-account="' + esc(account.name) + '" onclick="openAccount(this.dataset.account)"><span>' + esc(account.name) + '</span><b>' + (account.balance == null ? (currentLanguage() ? 'Not set' : '未设置') : money(account.balance)) + '</b></button>';
     };
 
     window.openAccount = function (name) {
-        const account = state.accounts.find(function (item) { return item.name === name; }) || null;
+        const account = state.accounts.find(item => item.name === name);
         const title = account ? (currentLanguage() ? 'Account balance' : '账户余额') : (currentLanguage() ? 'Add account' : '添加账户');
         show('<div class="sheet-head"><h2>' + title + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Account name' : '账户名称') + '</label><input id="aname" value="' + esc(account ? account.name : '') + '" ' + (account ? 'readonly' : '') + '></div>' +
-            '<div class="field"><label>' + (currentLanguage() ? 'Current balance (blank keeps unset)' : '当前余额（留空表示未设置）') + '</label><input id="abalance" type="number" step=".01" value="' + (account && account.balance != null ? account.balance : '') + '"></div>' +
-            '<div class="field"><label>' + (currentLanguage() ? 'Balance starts on' : '余额起算日期') + '</label><input id="adate" type="date" value="' + (account && account.openingDate ? account.openingDate : today()) + '"></div>' +
-            '<p class="settings-note">' + (currentLanguage() ? 'Older transactions remain in reports and do not change this balance.' : '起算日前的账单用于统计，不改变余额。') + '</p>' +
-            '<button class="save-btn" onclick="native(\'addAccount\',document.getElementById(\'aname\').value,document.getElementById(\'abalance\').value,document.getElementById(\'adate\').value);closeModal()">' + (currentLanguage() ? 'Save account' : '保存账户') + '</button>');
+            '<div class="field"><label>' + (currentLanguage() ? 'Balance at start time (optional)' : '起算余额（留空表示未设置）') + '</label><input id="abalance" type="number" step=".01" value="' + (account && account.openingBalance != null ? account.openingBalance : '') + '"></div>' +
+            '<div class="field"><label>' + pick('余额起算时间（北京时间）', 'Start time (China time)') + '</label><input id="adate" type="datetime-local" step="1" value="' + esc(entryTime(account && account.openingBalance != null ? account.openingDate : '')) + '"></div>' +
+            '<p class="settings-note">' + (currentLanguage() ? 'Enter your balance at this time. Earlier transactions only affect reports.' : '填写这个时点的余额。更早的流水只参与统计。') + '</p>' +
+            '<button class="save-btn" onclick="saveAccount()">' + (currentLanguage() ? 'Save account' : '保存账户') + '</button>');
     };
 
+    window.saveAccount = function () {
+        const name = el('aname').value.trim();
+        const date = el('adate').value;
+        if (!name || !date || !el('abalance').checkValidity()) {
+            return toast(pick('请检查账户名称、金额和起算时间', 'Check name, balance and start time'), true);
+        }
+        native('addAccount', name, el('abalance').value, date.length === 16 ? date + ':00' : date);
+        closeModal();
+    };
+    function entryTime(date) {
+        if (!date) return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19);
+        return date.length === 10 ? date + 'T00:00:00' : date.replace(' ', 'T');
+    }
+    window.chooseReceipt = function () {
+        imageTarget = el('receiptRef');
+        native('chooseImage');
+    };
     window.entry = function (item) {
         item = item || {};
         const editing = !!item.id;
+        if (!editing) item.category = state.prefs.lastCategory || '';
         const categories = state.categories.map(function (category) {
-            return '<option value="' + esc(category.name) + '" ' + (item.category === category.name ? 'selected' : '') + '>' + esc(category.parent ? '↳ ' + category.name : category.name) + '</option>';
+            return '<option value="' + esc(category.name) + '" ' + (item.category === category.name ? 'selected' : '') + '>' + esc((category.parent ? '↳ ' : '') + trText(category.name)) + '</option>';
         }).join('');
         const accounts = state.accounts.map(function (account) {
             return '<option value="' + esc(account.name) + '" ' + (item.account === account.name ? 'selected' : '') + '>' + esc(account.name) + '</option>';
         }).join('');
+        const transferAccounts = state.accounts.map(function (account) {
+            return '<option value="' + esc(account.name) + '">' + esc(account.name) + '</option>';
+        }).join('');
         const types = ['支出', '收入', '退款', '收入待确认', '资金往来', '账户转账'];
-        const kind = item.kind || state.prefs.lastKind || '支出';
+        const kind = item.kind || (state.prefs.lastKind === '收入' ? '收入' : '支出');
         show('<div class="sheet-head"><h2>' + (editing ? (currentLanguage() ? 'Edit' : '编辑') : (currentLanguage() ? 'Add entry' : '记一笔')) + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+            '<div class="quick-amount">' +
             '<input class="amount-input" id="amount" type="number" step=".01" inputmode="decimal" placeholder="0.00" value="' + (item.amount || '') + '">' +
-            '<div class="field"><label>' + (currentLanguage() ? 'Transaction type' : '交易类型') + '</label><select id="kind">' + types.map(function (type) { return '<option value="' + type + '" ' + (kind === type ? 'selected' : '') + '>' + trText(type) + '</option>'; }).join('') + '</select></div>' +
+            '<button class="save-btn" id="saveEntryButton" onclick="saveEntry(' + Number(item.id || 0) + ')">' + (currentLanguage() ? 'Save' : '保存') + '</button>' +
+            '</div>' +
+            '<div class="field"><label>' + (currentLanguage() ? 'Transaction type' : '交易类型') + '</label><select id="kind" onchange="updateEntryKindFields()">' + types.map(function (type) { return '<option value="' + type + '" ' + (kind === type ? 'selected' : '') + '>' + trText(type) + '</option>'; }).join('') + '</select></div>' +
             '<div class="field-grid"><div class="field"><label>' + (currentLanguage() ? 'Category' : '分类') + '</label><select id="category"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + categories + '</select></div><div class="field"><label>' + (currentLanguage() ? 'Account' : '账户') + '</label><select id="account"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + accounts + '</select></div></div>' +
-            '<div class="field"><label>' + (currentLanguage() ? 'Date' : '日期') + '</label><input id="date" type="date" value="' + (item.date || today()).slice(0, 10) + '"></div>' +
+            '<div id="transferFields" style="display:none"><div class="field"><label>' + (currentLanguage() ? 'From account' : '转出账户') + '</label><select id="fromAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div><div class="field"><label>' + (currentLanguage() ? 'To account' : '转入账户') + '</label><select id="toAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div></div>' +
+            '<div class="field" id="refundOriginalField" style="display:none"><label>' + (currentLanguage() ? 'Original expense' : '关联原消费') + '</label><select id="refundOriginal" onchange="selectRefundOriginal()"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + state.transactions.filter(function (transaction) { return transaction.kind === '支出' && transaction.id !== item.id; }).map(function (transaction) { return '<option value="' + transaction.id + '">' + esc((transaction.merchant || transaction.type) + ' · ' + transaction.date.slice(0, 10) + ' · ' + money(transaction.amount)) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="field" id="flowDirectionField" style="display:none"><label>' + (currentLanguage() ? 'Direction' : '资金方向') + '</label><select id="flowDirection"><option value="中性">' + pick('中性', 'Neutral') + '</option><option value="支出">' + (currentLanguage() ? 'Outflow' : '支出') + '</option><option value="收入">' + (currentLanguage() ? 'Inflow' : '收入') + '</option></select></div>' +
+            '<div class="field"><label>' + pick('时间（北京时间）', 'Date and time (China time)') + '</label><input id="date" type="datetime-local" step="1" value="' + esc(entryTime(item.date)) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Merchant' : '交易对方') + '</label><input id="merchant" value="' + esc(item.merchant) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Item' : '商品') + '</label><input id="product" value="' + esc(item.product) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Note' : '备注') + '</label><textarea id="note">' + esc(item.note) + '</textarea></div>' +
-            '<div class="field"><label><input id="learn" type="checkbox"> ' + (currentLanguage() ? 'Remember this merchant + item rule' : '记住“交易对方 + 商品”分类规则') + '</label></div>' +
-            '<div id="receiptPreview">' + (item.receiptUri ? '<img alt="Receipt" src="' + esc(item.receiptUri) + '" style="max-width:100%;max-height:140px;border-radius:12px">' : '') + '</div>' +
-            '<input type="hidden" id="receiptRef" value="' + esc(item.receiptUri || '') + '"><button class="secondary-btn" onclick="native(\'chooseImage\')">＋ ' + (currentLanguage() ? 'Add receipt image' : '添加小票图片') + '</button>' +
-            '<button class="save-btn" onclick="saveEntry(' + Number(item.id || 0) + ')">' + (currentLanguage() ? 'Save' : '保存') + '</button>' +
-            (editing ? '<button class="secondary-btn" style="color:var(--red)" onclick="deleteCurrent(' + Number(item.id) + ')">' + (currentLanguage() ? 'Delete transaction' : '删除这笔交易') + '</button>' : '') + '</div>');
-        document.getElementById('account').value = item.account || state.prefs.lastAccount || '';
+            '<div class="field"><label><input id="learn" type="checkbox" checked> ' + (currentLanguage() ? 'Remember this merchant + item rule' : '记住“交易对方 + 商品”分类规则') + '</label></div>' +
+            '<div id="receiptPreview">' + (item.receiptUri ? '<img alt="Receipt" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(item.receiptUri) + '" style="max-width:100%;max-height:140px;border-radius:12px">' : '') + '</div>' +
+            '<input type="hidden" id="receiptRef" value="' + esc(item.receiptUri || '') + '"><button class="secondary-btn" onclick="chooseReceipt()">＋ ' + (currentLanguage() ? 'Add receipt image' : '添加小票图片') + '</button>' +
+            (editing ? '<button class="secondary-btn" style="color:var(--red)" onclick="deleteCurrent(' + Number(item.id) + ')">' + (currentLanguage() ? 'Delete transaction' : '删除这笔交易') + '</button>' : ''));
+        document.getElementById('account').value = editing ? item.account : (state.prefs.lastAccount || '');
+        document.getElementById('fromAccount').value = item.fromAccount || item.account || state.prefs.lastAccount || '';
+        document.getElementById('toAccount').value = item.toAccount || '';
+        document.getElementById('refundOriginal').value = item.originalId || '';
+        const savedDirection = item.direction || item.type || '';
+        document.getElementById('flowDirection').value = savedDirection === '中性' ? '中性' : savedDirection.includes('收入') ? '收入' : '支出';
+        updateEntryKindFields();
+        if (!editing) el('amount').focus({preventScroll: true});
+    };
+
+    window.updateEntryKindFields = function () {
+        const isTransfer = document.getElementById('kind').value === '账户转账';
+        const isCashFlow = document.getElementById('kind').value === '资金往来';
+        const isRefund = document.getElementById('kind').value === '退款';
+        document.getElementById('transferFields').style.display = isTransfer ? 'block' : 'none';
+        document.getElementById('refundOriginalField').style.display = isRefund ? 'block' : 'none';
+        document.getElementById('category').parentElement.style.display = isTransfer || isRefund || isCashFlow ? 'none' : '';
+        document.getElementById('account').parentElement.style.display = isTransfer ? 'none' : '';
+        el('learn').closest('.field').style.display = el('kind').value === '支出' ? '' : 'none';
+        el('flowDirectionField').style.display = isCashFlow ? 'block' : 'none';
+    };
+
+    window.selectRefundOriginal = function () {
+        const original = state.transactions.find(function (transaction) {
+            return Number(transaction.id) === Number(document.getElementById('refundOriginal').value);
+        });
+        if (!original) return;
+        document.getElementById('category').value = original.category || '';
+        if (original.account) el('account').value = original.account;
     };
 
     window.saveEntry = function (id) {
-        const old = state.transactions.find(function (transaction) { return Number(transaction.id) === Number(id); }) || {};
-        const value = {
-            id: id,
-            amount: Number(document.getElementById('amount').value),
-            kind: document.getElementById('kind').value,
-            category: document.getElementById('category').value,
-            account: document.getElementById('account').value,
-            date: document.getElementById('date').value,
-            merchant: document.getElementById('merchant').value,
-            product: document.getElementById('product').value,
-            note: document.getElementById('note').value,
-            learnRule: document.getElementById('learn').checked,
-            imported: !!old.imported,
-            status: old.status && (old.status.indexOf('账户待确认') >= 0 || old.kind === '收入待确认' || (old.kind === '退款' && !old.originalId)) ? old.status : '',
-            originalId: old.originalId || 0,
-            direction: old.direction || '',
-            wxId: old.wxId || '',
-            fallbackKey: old.fallbackKey || '',
-            originalWxId: old.originalWxId || '',
-            flow: old.flow || '',
-            fromAccount: old.fromAccount || '',
-            toAccount: old.toAccount || '',
-            receiptUri: document.getElementById('receiptRef').value
-        };
-        if (value.amount <= 0) { toast(currentLanguage() ? 'Enter an amount greater than zero' : '请输入金额', true); return; }
+        const button = el('saveEntryButton');
+        if (button.disabled) return;
+        const old = state.transactions.find(t => t.id === id) || {};
+        const kind = el('kind').value;
+        const transfer = kind === '账户转账';
+        const amount = el('amount');
+        if (!amount.checkValidity() || Number(amount.value) <= 0) {
+            return toast(pick('请填写正数金额，最多两位小数', 'Enter a positive amount with up to two decimals'), true);
+        }
+        const from = el('fromAccount').value, to = el('toAccount').value;
+        if (transfer && (!from || !to || from === to)) return toast(pick('请选择两个不同账户', 'Choose two different accounts'), true);
+        let date = el('date').value;
+        if (!date) return toast(pick('请选择日期', 'Choose a date'), true);
+        if (date.length === 16) date += ':00';
+        if (old.date && entryTime(old.date) === date) date = old.date;
+        const value = Object.assign({}, old, {
+            id, kind, date, amount: Number(amount.value), type: old.type || kind,
+            category: el('category').value, account: transfer ? from : el('account').value,
+            fromAccount: transfer ? from : '', toAccount: transfer ? to : '',
+            merchant: el('merchant').value, product: el('product').value, note: el('note').value,
+            learnRule: el('learn').checked && old.category !== el('category').value,
+            originalId: kind === '退款' ? Number(el('refundOriginal').value) : 0,
+            direction: kind === '资金往来' ? el('flowDirection').value : old.direction || '',
+            receiptUri: el('receiptRef').value
+        });
+        button.disabled = !!window.Ledger;
         native('saveTransaction', JSON.stringify(value));
     };
 
     window.deleteCurrent = function (id) {
-        const transaction = state.transactions.find(function (item) { return Number(item.id) === Number(id); });
-        if (!transaction || !confirm(currentLanguage() ? 'Delete this transaction?' : '确定删除这笔交易吗？')) return;
-        lastDeleted = transaction;
+        if (pendingDelete || restoring || el('saveEntryButton').disabled) return;
+        const item = state.transactions.find(t => t.id === id);
+        if (!item || !confirm(pick('确定删除这笔交易吗？', 'Delete this transaction?'))) return;
+        pendingDelete = item;
         closeModal();
         native('deleteTransaction', id);
-        const toastElement = document.getElementById('toast');
-        toastElement.textContent = currentLanguage() ? 'Deleted · tap to undo' : '已删除 · 点击此处撤销';
-        toastElement.className = 'toast show';
-        toastElement.onclick = undoDelete;
     };
-
+    function showUndoDelete() {
+        const undo = el('undoDelete');
+        undo.textContent = pick('已删除 · 撤销', 'Deleted · Undo') + (deleted.length > 1 ? ' (' + deleted.length + ')' : '');
+        undo.classList.toggle('show', !!deleted.length);
+        undo.disabled = restoring || !deleted.length;
+        undo.hidden = !deleted.length;
+    }
     window.undoDelete = function () {
-        if (!lastDeleted) return;
-        native('restoreTransaction', JSON.stringify(lastDeleted));
-        lastDeleted = null;
-        toast(currentLanguage() ? 'Deletion undone' : '已撤销删除');
+        if (!deleted.length || restoring || pendingDelete) return;
+        restoring = true;
+        showUndoDelete();
+        native('restoreTransaction', JSON.stringify(deleted[deleted.length - 1]));
+    };
+    function updateReceiptRetention() {
+        if (!window.Ledger || !Ledger.keepReceipts) return;
+        const retained = state.transactions.concat(deleted, pendingDelete).filter(Boolean).map(item => item.receiptUri).filter(Boolean);
+        if (el('receiptRef') && el('receiptRef').value) retained.push(el('receiptRef').value);
+        native('keepReceipts', JSON.stringify(retained));
+    }
+
+    function txCard(row, selectable) {
+        const selected = selectable && selection.has(row.id);
+        const incoming = ['收入', '收入待确认', '退款'].includes(row.kind) || (row.kind === '资金往来' && row.direction === '收入');
+        const outgoing = row.kind === '支出' || (row.kind === '资金往来' && row.direction === '支出');
+        const badge = row.status || (!row.complete ? '待完善' : '');
+        const account = row.kind === '账户转账' ? row.fromAccount + ' → ' + row.toAccount : row.account || trText('账户待确认');
+        const label = row.kind === '支出' ? trText(row.category || row.kind) : trText(row.kind);
+        const title = row.merchant || row.product || trText(row.type || row.kind);
+        const icon = selected ? '✓' : icons[row.category] || '◈';
+        const action = selectable && selection.size ? 'toggleSelect(' + row.id + ')' : 'editRow(' + row.id + ')';
+        return '<div class="tx' + (selected ? ' selected' : '') + '" onclick="' + action + '">' +
+            (selectable ? '<button class="tx-icon" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected +
+            '" onclick="event.stopPropagation();toggleSelect(' + row.id + ')">' + icon + '</button>' : '<div class="tx-icon">' + icon + '</div>') +
+            '<div class="tx-info"><div class="tx-name">' + esc(title) + '</div><div class="tx-detail">' + esc(label + ' · ' + account) + '</div>' +
+            '<div class="tx-date">' + esc(row.date.replace('T', ' ').slice(0, 16)) + (row.receiptUri ? ' · ' + pick('有小票', 'Receipt') : '') + '</div></div>' +
+            '<div class="tx-right"><div class="tx-amount' + (incoming ? ' income' : '') + '">' + (incoming ? '+' : outgoing ? '−' : '') + money(row.amount) + '</div>' +
+            (badge ? '<span class="tx-badge">' + esc(trText(badge)) + '</span>' : '') + '</div></div>';
+    }
+    window.editRow = id => native('editTransaction', id);
+    window.toggleSelect = function (id) {
+        if (selection.has(id)) selection.delete(id);
+        else selection.add(id);
+        renderTransactions();
+    };
+    window.cancelSelection = function () {
+        selection.clear();
+        renderTransactions();
+    };
+    window.setFilter = function (value) {
+        filter = value;
+        cancelSelection();
+    };
+    function renderTransactions() {
+        const filters = ['全部', '待确认', '账户待确认', '待完善', '支出', '收入', '收入待确认', '退款', '资金往来', '账户转账'];
+        el('filters').innerHTML = filters.map(name => '<button class="chip ' + (filter === name ? 'active' : '') +
+            '" data-filter="' + name + '" onclick="setFilter(this.dataset.filter)">' + trText(name) + '</button>').join('');
+        const rows = state.transactions.filter(row => {
+            if (filter === '待确认') return ['账户待确认', '待确认'].includes(row.status);
+            if (filter === '待完善') return !row.complete || row.status === '待完善';
+            if (filter === '账户待确认') return row.status === filter;
+            return filter === '全部' || row.kind === filter;
+        });
+        el('transactionList').innerHTML = rows.map(row => txCard(row, true)).join('') || '<div class="empty">' + trText('没有交易记录') + '</div>';
+        el('bulkToolbar').style.display = selection.size ? 'flex' : 'none';
+        el('selectHint').textContent = selection.size ? pick('已选 ', 'Selected ') + selection.size :
+            rows.length ? pick('点交易查看详情，点左侧图标多选', 'Tap a row to edit or its icon to select') : '';
+    }
+    window.bulkDelete = function () {
+        if (!selection.size) return;
+        if (!confirm(pick('确定永久删除选中的 ' + selection.size + ' 笔交易？批量删除无法撤销。', 'Permanently delete ' + selection.size + ' transactions? This cannot be undone.'))) return;
+        native('deleteTransactions', JSON.stringify(Array.from(selection)));
+        cancelSelection();
+    };
+    function sheetHeader(title) {
+        return '<div class="sheet-head"><h2>' + esc(title) + '</h2><button class="close" onclick="closeModal()">×</button></div>';
+    }
+    function bulkForm(field, title, values) {
+        if (!selection.size) return;
+        if (field !== 'kind' && state.transactions.some(row => selection.has(row.id) && row.kind === '账户转账')) {
+            return toast(pick('请单独编辑账户转账的转入和转出账户', 'Edit transfer accounts individually'), true);
+        }
+        if (!values.length) return toast(pick('请先添加账户', 'Add an account first'), true);
+        const options = values.map(value => '<option value="' + esc(value) + '">' + esc(field === 'account' ? value : trText(value)) + '</option>').join('');
+        show(sheetHeader(trText(title)) + '<div class="field"><select id="bulkValue">' + options + '</select></div>' +
+            '<button class="save-btn" data-field="' + field + '" onclick="applyBulk(this.dataset.field)">' + trText('保存') + '</button>');
+    }
+    window.bulkAccount = () => bulkForm('account', '批量指定账户', state.accounts.map(a => a.name));
+    window.bulkCategory = () => bulkForm('category', '批量指定分类', state.categories.map(c => c.name));
+    window.bulkKind = () => bulkForm('kind', '批量修改类型', ['支出', '收入', '收入待确认', '退款', '资金往来']);
+    window.applyBulk = function (field) {
+        native('batchUpdate', JSON.stringify(Array.from(selection)), field, el('bulkValue').value);
+        closeModal();
+        cancelSelection();
+    };
+    window.showPendingAccounts = function () {
+        filter = '账户待确认';
+        navigate('transactions');
     };
 
     window.periods = function () {
@@ -166,7 +400,14 @@
         document.getElementById('periodTabs').innerHTML = values.map(function (item) {
             return '<button class="' + (period === item[0] ? 'active' : '') + '" onclick="setPeriod(\'' + item[0] + '\')">' + (currentLanguage() ? item[2] : item[1]) + '</button>';
         }).join('');
-        document.getElementById('customRange').style.display = period === 'custom' ? 'block' : 'none';
+        document.getElementById('customRange').style.display = period === 'custom' ? 'flex' : 'none';
+    };
+
+    window.setPeriod = function (value) {
+        period = value;
+        periodOffset = 0;
+
+        loadReport();
     };
 
     function localDate(date) {
@@ -203,33 +444,105 @@
         return [start, end];
     };
 
+    window.reportEndExclusive = function (end) {
+        const date = new Date(end + 'T12:00:00');
+        date.setDate(date.getDate() + 1);
+        return localDate(date);
+    };
+
+    window.shiftReport = function (step) {
+        periodOffset += step;
+        loadReport();
+    };
     window.loadReport = function () {
         periods();
-        const dates = range();
-        const lastDate = new Date(dates[1] + 'T12:00:00');
-        lastDate.setDate(lastDate.getDate() - 1);
-        document.getElementById('reportRange').textContent = dates[0] + ' — ' + localDate(lastDate);
-        native('report', dates[0], dates[1], reportDrillCategory || '');
+        const [start, end] = range();
+        const until = period === 'custom' ? reportEndExclusive(end) : end;
+        if (start >= until) return toast(pick('请检查日期范围', 'Check the date range'), true);
+        const last = new Date(until + 'T12:00:00');
+        last.setDate(last.getDate() - 1);
+        el('reportRange').textContent = start + ' — ' + localDate(last);
+        el('reportRange').parentElement.querySelectorAll('button').forEach(button => { button.disabled = period === 'custom'; });
+        currentReport = JSON.stringify([start, until, reportDrillCategory]);
+        if (window.Ledger) native('report', start, until, reportDrillCategory);
+        else renderReport({from: start, to: until, categories: [], daily: [], expense: 0, income: 0});
     };
-
     window.categoryDrill = function (name) {
+        if (page !== 'reports') {
+            period = 'month';
+            periodOffset = 0;
+        }
         reportDrillCategory = name;
-        period = 'month';
-        periodOffset = 0;
         navigate('reports');
     };
-
-    window.renderReport = function () {
-        if (!reportData) return;
-        const expense = Number(reportData.expense || 0);
-        const income = Number(reportData.income || 0);
-        document.getElementById('reportMetrics').innerHTML = '<div class="metric"><span>' + (currentLanguage() ? 'Income' : '收入') + '</span><b>' + money(income) + '</b></div><div class="metric"><span>' + (currentLanguage() ? 'Expense' : '支出') + '</span><b>' + money(expense) + '</b></div><div class="metric"><span>' + (currentLanguage() ? 'Net' : '结余') + '</span><b>' + money(income - expense) + '</b></div><div class="metric"><span>' + (currentLanguage() ? 'Account balance' : '账户余额') + '</span><b>' + (state.accounts.some(function (item) { return item.balance != null; }) ? money(reportData.balance || 0) : (currentLanguage() ? 'Not set' : '未设置')) + '</b></div>';
-        const daily = reportData.daily || [];
-        const max = Math.max(1, ...daily.flatMap(function (item) { return [item.expense, item.income]; }));
-        document.getElementById('trendChart').innerHTML = (reportDrillCategory ? '<div>' + esc(reportDrillCategory) + ' · ' + document.getElementById('reportRange').textContent + '</div>' : '') +
-            (daily.length ? '<svg class="chart" viewBox="0 0 330 145" preserveAspectRatio="none">' + daily.map(function (item, index) { const width = Math.max(2, 240 / daily.length / 2); const x = index * 240 / daily.length; const expenseHeight = item.expense / max * 125; const incomeHeight = item.income / max * 125; return '<rect x="' + x + '" y="' + (140 - expenseHeight) + '" width="' + width + '" height="' + expenseHeight + '" fill="#d27d5a"/><rect x="' + (x + width + 1) + '" y="' + (140 - incomeHeight) + '" width="' + width + '" height="' + incomeHeight + '" fill="#66a58c"/>'; }).join('') + '</svg>' : '<div class="empty">' + (currentLanguage() ? 'No transactions in this period' : '暂无交易') + '</div>');
-        document.getElementById('reportCategories').innerHTML = (reportData.categories || []).map(function (item) { return '<div class="category-row" onclick="categoryDrill(\'' + esc(item.name) + '\')"><div class="cat-icon">' + (C[item.name] || '◈') + '</div><div class="cat-name">' + esc(currentLanguage() ? (translations[item.name] || item.name) : item.name) + '</div><div class="cat-amount">' + money(item.amount) + '</div></div>'; }).join('') || '<div class="empty">' + (currentLanguage() ? 'No category spending' : '暂无分类支出') + '</div>';
+    window.exitCategoryDrill = function () {
+        reportDrillCategory = '';
+        loadReport();
     };
+    function trend(data) {
+        if (!data.daily.length) return '<div class="empty">' + pick('暂无交易', 'No transactions in this period') + '</div>';
+        const begin = Date.parse(data.from), end = Date.parse(data.to);
+        const days = Math.round((end - begin) / 86400000);
+        const step = 320 / days;
+        const width = Math.min(20, step / 2.5);
+        const high = data.daily.reduce((m, day) => Math.max(m, day.expense, day.income), 0);
+        const low = data.daily.reduce((m, day) => Math.min(m, day.expense), 0);
+        const scale = 125 / (high - low || 1);
+        const zero = 10 + high * scale;
+        function bar(x, value, color) {
+            const h = Math.abs(value) * scale;
+            if (!h) return '';
+            return '<rect x="' + x + '" y="' + (value > 0 ? zero - h : zero) + '" width="' + width + '" height="' + h + '" fill="' + color + '"/>';
+        }
+        const bars = data.daily.map(day => {
+            const index = Math.round((Date.parse(day.date) - begin) / 86400000);
+            const center = (index + 0.5) * step;
+            return bar(center - width, day.expense, '#bd6d32') + bar(center, day.income, '#1f6b59');
+        }).join('');
+        const legend = '<div class="legend"><span>' + pick('净支出', 'Net spending') + '</span>' +
+            (reportDrillCategory ? '' : '<span>' + trText('收入') + '</span>') + '</div>';
+        return legend + '<svg class="chart" viewBox="0 0 320 145" preserveAspectRatio="none">' +
+            '<path stroke="#c4cec6" d="M0 ' + zero + 'h320"/>' + bars + '</svg>' +
+            '<div class="chart-labels"><span>' + esc(data.from) + '</span><span>' + new Date(end - 86400000).toISOString().slice(0,10) + '</span></div>';
+    }
+    function renderReport(data) {
+        const rows = data.transactions || [];
+        const detail = !!reportDrillCategory;
+        const name = trText(reportDrillCategory);
+        const metrics = detail ? [[name + pick(' · 净支出', ' · Net spending'), money(data.expense)], [pick('交易笔数', 'Transactions'), rows.length]] : [
+            [trText('收入'), money(data.income)], [trText('支出'), money(data.expense)], [trText('结余'), money(data.income - data.expense)],
+            [trText('账户余额'), state.accounts.some(a => a.balance != null) ? money(data.balance) : pick('未设置', 'Not set')]
+        ];
+        el('reportMetrics').innerHTML = metrics.map(([label, value]) => '<div class="metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>').join('');
+        el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()">‹ ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
+        el('reportCategories').parentElement.hidden = detail;
+        el('reportCategories').innerHTML = data.categories.map(item => categoryRow(item.name, item.amount)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
+        el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
+        el('categoryTransactionTitle').textContent = pick('分类交易 · ', 'Transactions · ') + name;
+        el('categoryTransactions').innerHTML = rows.map(row => txCard(row, false)).join('') || '<div class="empty">' + trText('没有交易记录') + '</div>';
+    }
+
+    function checkBudgetAlerts() {
+        if (!window.Ledger) return;
+        const month = today().slice(0, 7);
+        const key = 'budget-alert-' + month;
+        let sent = {};
+        try { sent = JSON.parse(localStorage.getItem(key) || '{}'); } catch (ignored) {}
+        function check(id, label, spent, limit) {
+            if (!(limit > 0)) return;
+            for (const percent of [80, 100]) {
+                const token = id + '-' + percent / 100;
+                if (sent[token] || Math.round(spent * 100) * 100 < Math.round(limit * 100) * percent) continue;
+                const body = label + pick('预算已使用 ', ' budget used · ') + percent + '%';
+                if (native('notifyBudget', trText('拾账'), body)) {
+                    sent[token] = true;
+                    localStorage.setItem(key, JSON.stringify(sent));
+                }
+            }
+        }
+        check('total', pick('月度', 'Monthly'), monthTotals().expense, state.totalBudget);
+        for (const item of state.categoryBudgets || []) check('category-' + item.name, trText(item.name), item.spent, item.budget);
+    }
 
     window.renderCategoryBudgets = function () {
         const target = document.getElementById('categoryBudgetsHome');
@@ -237,136 +550,68 @@
         target.innerHTML = (state.categoryBudgets || []).map(function (item) { return '<div class="category-row"><div class="cat-name">' + esc(currentLanguage() ? (translations[item.name] || item.name) : item.name) + '</div><div class="cat-amount">' + money(item.spent || 0) + ' / ' + money(item.budget) + '</div></div>'; }).join('') || '<div class="settings-note">' + (currentLanguage() ? 'Set category limits in Settings.' : '在设置中填写分类预算。') + '</div>';
     };
 
-    window.checkBudgetAlerts = function (expense) {
-        const month = today().slice(0, 7);
-        const key = 'budget-alert-' + month;
-        let sent = {};
-        try { sent = JSON.parse(localStorage.getItem(key) || '{}'); } catch (error) {}
-        const thresholds = [.8, 1];
-        if (state.totalBudget) thresholds.forEach(function (threshold) { const id = 'total-' + threshold; if (expense / state.totalBudget >= threshold && !sent[id]) { native('notifyBudget', '拾账', threshold === .8 ? '月度预算已使用 80%' : '月度预算已达到 100%'); sent[id] = true; } });
-        (state.categoryBudgets || []).forEach(function (budget) {
-            const used = monthTransactions().filter(function (transaction) { return transaction.category === budget.name && (transaction.kind === '支出' || (transaction.kind === '退款' && transaction.originalId)); }).reduce(function (sum, transaction) { return sum + (transaction.kind === '退款' ? -Number(transaction.amount) : Number(transaction.amount)); }, 0);
-            thresholds.forEach(function (threshold) { const id = 'category-' + budget.name + '-' + threshold; if (budget.budget && used / budget.budget >= threshold && !sent[id]) { native('notifyBudget', '拾账', budget.name + (threshold === .8 ? '预算已使用 80%' : '预算已达到 100%')); sent[id] = true; } });
-        });
-        localStorage.setItem(key, JSON.stringify(sent));
-    };
-
     window.openCategory = function () {
         const parentOptions = state.categories.filter(function (item) { return !item.parent; }).map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Manage categories' : '分类管理') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (item) { return '<div class="category-row"><div class="cat-icon">' + (C[item.name] || '◈') + '</div><div class="cat-name">' + esc(item.parent ? '↳ ' + item.name : item.name) + '</div><div class="cat-amount">' + (item.budget ? money(item.budget) : '') + '</div></div>'; }).join('') +
+        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Manage categories' : '分类管理') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (item) { return '<div class="category-row"><div class="cat-icon">' + (icons[item.name] || '◈') + '</div><div class="cat-name">' + esc(item.parent ? '↳ ' + item.name : item.name) + '</div><div class="cat-amount">' + (item.budget ? money(item.budget) : '') + '</div></div>'; }).join('') +
             '<div class="field"><label>' + (currentLanguage() ? 'Category name' : '分类名称') + '</label><input id="newCategory"></div><div class="field"><label>' + (currentLanguage() ? 'Parent category (optional)' : '父分类（可选）') + '</label><select id="categoryParent"><option value="">' + (currentLanguage() ? 'Top-level category' : '顶级分类') + '</option>' + parentOptions + '</select></div><button class="save-btn" onclick="native(\'addCategory\',document.getElementById(\'newCategory\').value,document.getElementById(\'categoryParent\').value);closeModal()">' + (currentLanguage() ? 'Add category' : '新增分类') + '</button>');
     };
 
     window.openCategoryBudgets = function () {
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Category budgets' : '分类预算') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (category) { return '<div class="field"><label>' + esc(currentLanguage() ? (translations[category.name] || category.name) : category.name) + '</label><input data-category-budget="' + esc(category.name) + '" type="number" step=".01" value="' + (category.budget || '') + '"></div>'; }).join('') + '<button class="save-btn" onclick="document.querySelectorAll(\'[data-category-budget]\').forEach(function(input){native(\'saveCategoryBudget\',input.dataset.categoryBudget,input.value||\'0\')});closeModal()">' + (currentLanguage() ? 'Save' : '保存') + '</button>');
+        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Category budgets' : '分类预算') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (category) { return '<div class="field"><label>' + esc(currentLanguage() ? (translations[category.name] || category.name) : category.name) + '</label><input data-category-budget="' + esc(category.name) + '" type="number" step=".01" value="' + (category.budget || '') + '"></div>'; }).join('') + '<button class="save-btn" onclick="document.querySelectorAll(\'[data-category-budget]\').forEach(function(input){native(\'saveCategoryBudget\',input.dataset.categoryBudget,input.value||\'0\')});native(\'refresh\');closeModal()">' + (currentLanguage() ? 'Save' : '保存') + '</button>');
     };
 
     window.openBudget = function () {
         show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Monthly budget' : '月度预算') + '</h2><button class="close" onclick="closeModal()">×</button></div><div class="field"><label>' + (currentLanguage() ? 'Monthly total · ' : '月度总预算 · ') + today().slice(0, 7) + '</label><input class="amount-input" id="budget" type="number" step=".01" value="' + (state.totalBudget || '') + '"></div><button class="save-btn" onclick="native(\'saveBudget\',today().slice(0,7),document.getElementById(\'budget\').value||\'0\');closeModal()">' + (currentLanguage() ? 'Save budget' : '保存预算') + '</button>');
     };
 
-    window.showPendingAccounts = function () {
-        const pending = state.transactions.filter(function (item) { return (item.status || '').includes('账户待确认'); });
-        if (!pending.length) { toast(currentLanguage() ? 'No transactions need an account' : '没有待确认账户的交易'); return; }
-        if (!state.accounts.length) { toast(currentLanguage() ? 'Add an account first' : '请先添加账户', true); return; }
-        const rows = pending.map(function (item) { return '<label class="tx"><input type="checkbox" data-account-tx="' + item.id + '"><div class="tx-info"><div class="tx-name">' + esc(item.merchant || item.type) + '</div><div class="tx-detail">' + esc(item.date) + ' · ' + money(item.amount) + '</div></div><div class="tx-right">' + esc(item.kind) + '</div></label>'; }).join('');
-        const options = state.accounts.map(function (account) { return '<option value="' + esc(account.name) + '">' + esc(account.name) + '</option>'; }).join('');
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Assign account' : '账户待确认') + '</h2><button class="close" onclick="closeModal()">×</button></div><div class="transactions">' + rows + '</div><div class="field"><label>' + (currentLanguage() ? 'Account' : '账户') + '</label><select id="pendingAccount">' + options + '</select></div><button class="save-btn" onclick="var ids=[].slice.call(document.querySelectorAll(\'[data-account-tx]:checked\')).map(function(x){return Number(x.dataset.accountTx)});if(ids.length){native(\'assignAccounts\',JSON.stringify(ids),document.getElementById(\'pendingAccount\').value);closeModal()}else toast(\'请选择交易\',true)">' + (currentLanguage() ? 'Assign selected' : '指定账户') + '</button>');
-    };
-
-    window.showErrors = function () {
-        if (!state.errors.length) { toast(currentLanguage() ? 'No import errors' : '没有导入错误'); return; }
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Import errors' : '导入错误') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.errors.map(function (item) { return '<div class="field"><b>' + esc(item.message) + '</b><textarea id="err-' + item.id + '">' + esc(item.raw) + '</textarea><button class="secondary-btn" onclick="native(\'fixError\',' + item.id + ',document.getElementById(\'err-' + item.id + '\').value)">' + (currentLanguage() ? 'Fix and save' : '修正并保存') + '</button><button class="text-btn" onclick="native(\'removeError\',' + item.id + ')">' + (currentLanguage() ? 'Remove' : '移除') + '</button></div>'; }).join(''));
-    };
-
-    window.toggleLanguage = function () {
-        state.prefs.language = currentLanguage() ? 'zh' : 'en';
-        native('setPref', 'language', state.prefs.language);
-        render();
-        updateLanguage();
-    };
-
-    window.navigate = function (name) {
-        if (page !== name && lastDeleted) { lastDeleted = null; document.getElementById('toast').className = 'toast'; }
-        page = name;
-        document.querySelectorAll('.screen').forEach(function (screen) { screen.classList.toggle('active', screen.id === name); });
-        document.querySelectorAll('.nav [data-page]').forEach(function (button) { button.classList.toggle('active', button.dataset.page === name); });
-        render();
-        if (name === 'reports') loadReport();
-        updateLanguage();
-    };
-
-    window.nativeResult = function (method, value) {
-        if (method === 'categorySummary') {
-            try { state.categoryBudgets = (JSON.parse(value).categories || []).filter(function (item) { return item.budget > 0; }); } catch (error) {}
-            renderCategoryBudgets();
-            return;
-        }
-        if (method === 'snapshot') {
-            try { state = JSON.parse(value); } catch (error) {}
-            if (!state.prefs) state.prefs = { language: 'zh' };
-            updateLanguage();
-            render();
-            if (state.prefs.onboarded === '0') welcome();
-            if (window.Ledger) Ledger.categorySummary(today().slice(0, 7));
-            updateReceiptRetention();
-            return;
-        }
-        if (method === 'report') {
-            try { reportData = JSON.parse(value); } catch (error) {}
-            renderReport();
-            return;
-        }
-        if (method === 'imported') {
-            closeModal();
-            let result = {};
-            try { result = JSON.parse(value); } catch (error) {}
-            toast(currentLanguage() ? 'Imported ' + (result.added || 0) + ' · duplicates ' + (result.duplicates || 0) + ' · errors ' + (result.errors || 0) : '新增 ' + (result.added || 0) + ' · 重复 ' + (result.duplicates || 0) + ' · 异常 ' + (result.errors || 0));
-            if (window.Ledger) Ledger.refresh();
-            return;
-        }
-        if (method === 'errorRow') {
-            showErrorRow(value);
-            return;
-        }
-        if (method === 'image') {
-            document.getElementById('receiptRef').value = value;
-            document.getElementById('receiptPreview').innerHTML = '<img alt="Receipt" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(value) + '" style="max-width:100%;max-height:140px;border-radius:12px">';
-            updateReceiptRetention();
-            return;
-        }
-        if (method === 'editTransaction') {
-            try { entry(JSON.parse(value)); } catch (error) { toast(currentLanguage() ? 'Cannot load transaction' : '无法打开交易', true); }
-            return;
-        }
-        if (method === 'errorDetails') {
-            showErrorRow(value);
-            return;
-        }
-        const old = window._pocketLedgerOriginalResult;
-        if (old) old(method, value);
-        updateLanguage();
-    };
-
-    function updateReceiptRetention() {
-        if (!window.Ledger || typeof Ledger.keepReceipts !== 'function') return;
-        const retained = state.transactions.map(function (item) { return item.receiptUri; }).filter(Boolean);
-        if (typeof lastDeleted === 'object' && lastDeleted && lastDeleted.receiptUri) retained.push(lastDeleted.receiptUri);
-        const selected = document.getElementById('receiptRef');
-        if (selected && selected.value) retained.push(selected.value);
-        Ledger.keepReceipts(JSON.stringify(retained));
+    function preview(result) {
+        const counts = [['新增',result.added], ['重复',result.duplicates], ['失败跳过',result.skipped], ['待确认',result.pending], ['异常行',result.errors]];
+        show(sheetHeader(trText('导入预览')) + '<div class="preview-grid">' + counts.map(([name, count]) =>
+            '<div class="preview-stat"><span>' + trText(name) + '</span><b>' + count + '</b></div>').join('') + '</div>' +
+            '<p class="settings-note">' + pick('导入后可在交易列表批量修改分类、账户和交易类型。', 'Edit categories, accounts and types in Transactions after importing.') + '</p>' +
+            '<button class="save-btn" id="confirmImport" onclick="confirmBill()">' + trText('确认导入') + '</button>' +
+            '<button class="secondary-btn" onclick="closeModal()">' + trText('取消') + '</button>');
     }
-
+    function setImportBusy(active) {
+        importing = active;
+        if (!el('confirmImport')) return;
+        el('sheet').querySelectorAll('button').forEach(button => { button.disabled = active; });
+        el('confirmImport').textContent = active ? pick('正在导入…', 'Importing…') : trText('确认导入');
+    }
+    window.confirmBill = function () {
+        if (importing) return;
+        setImportBusy(true);
+        native('confirmImport');
+    };
+    window.showErrors = function () {
+        if (!state.errors.length) return toast(trText('没有导入错误'));
+        const rows = state.errors.map(item => {
+            const raw = JSON.parse(item.raw);
+            const description = [raw.date, raw.merchant, raw.product, raw.amount].filter(Boolean).join(' · ');
+            return '<div class="field"><b>' + esc(trText(item.message)) + '</b><div class="tx-detail">' + esc(description) + '</div>' +
+                '<button class="text-btn" onclick="editError(' + item.id + ')">' + pick('修正', 'Fix') + '</button>' +
+                '<button class="text-btn danger" onclick="removeError(' + item.id + ')">' + pick('移除', 'Remove') + '</button></div>';
+        });
+        show(sheetHeader(trText('导入错误')) + rows.join(''));
+    };
+    window.editError = id => native('editImportError', id);
+    window.removeError = function (id) {
+        if (!confirm(pick('移除此异常行？', 'Remove this row?'))) return;
+        native('removeError', id);
+        closeModal();
+    };
     window.showErrorRow = function (raw) {
         let value;
         try { value = JSON.parse(raw); } catch (error) { toast('导入行内容无效', true); return; }
         const en = currentLanguage();
         const descriptions = {date: en ? 'Date is invalid' : '日期无效', amount: en ? 'Amount is missing or invalid' : '金额缺失或无效', kind: en ? 'Transaction type is not recognized' : '交易类型无法识别', format: en ? 'Row is malformed' : '账单行格式无效'};
         const categories = state.categories.map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
-        const accounts = state.accounts.map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
-        const kinds = ['支出','收入','收入待确认','退款','资金往来','账户转账'];
-        show('<div class="sheet-head"><h2>' + (en ? 'Fix imported row' : '修正导入行') + '</h2><button class="close" onclick="closeModal()">×</button></div><p class="settings-note">' + (descriptions[value.error] || descriptions.format) + '</p><div class="field"><label>' + (en ? 'Date' : '交易时间') + '</label><input id="fix-date" type="datetime-local" value="' + esc((value.date || '').replace(' ', 'T').slice(0,16)) + '"></div><div class="field"><label>' + (en ? 'Amount' : '金额（元）') + '</label><input id="fix-amount" inputmode="decimal" type="number" step=".01" value="' + esc(value.amount || '') + '"></div><div class="field"><label>' + (en ? 'Transaction type' : '收支类型') + '</label><select id="fix-kind">' + kinds.map(function (kind) { return '<option value="' + kind + '" ' + (value.kind === kind ? 'selected' : '') + '>' + trText(kind) + '</option>'; }).join('') + '</select></div><div class="field"><label>' + (en ? 'Category' : '分类') + '</label><select id="fix-category"><option value="">' + (en ? 'Choose' : '待确认') + '</option>' + categories + '</select></div><div class="field"><label>' + (en ? 'Account' : '账户') + '</label><select id="fix-account"><option value="">' + (en ? 'To confirm' : '账户待确认') + '</option>' + accounts + '</select></div><button class="save-btn" onclick="saveErrorRow()">' + (en ? 'Save corrected row' : '修正并保存') + '</button>');
-        document.getElementById('fix-date').value = (value.date || '').replace(' ', 'T').slice(0,16);
+        const known = state.accounts.slice();
+        if (value.account && !known.some(a => a.name === value.account)) known.push({name: value.account});
+        const accounts = known.map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
+        const kinds = ['支出','收入','收入待确认','退款','资金往来'];
+        show('<div class="sheet-head"><h2>' + (en ? 'Fix imported row' : '修正导入行') + '</h2><button class="close" onclick="closeModal()">×</button></div><p class="settings-note">' + (descriptions[value.error] || descriptions.format) + '</p><div class="field"><label>' + (en ? 'Date' : '交易时间') + '</label><input id="fix-date" type="datetime-local" step="1" value="' + esc((value.date || '').replace(' ', 'T').slice(0,19)) + '"></div><div class="field"><label>' + (en ? 'Amount' : '金额（元）') + '</label><input id="fix-amount" inputmode="decimal" type="number" step=".01" value="' + esc(value.amount || '') + '"></div><div class="field"><label>' + (en ? 'Transaction type' : '收支类型') + '</label><select id="fix-kind">' + kinds.map(function (kind) { return '<option value="' + kind + '" ' + (value.kind === kind ? 'selected' : '') + '>' + trText(kind) + '</option>'; }).join('') + '</select></div><div class="field"><label>' + (en ? 'Category' : '分类') + '</label><select id="fix-category"><option value="">' + (en ? 'Choose' : '待确认') + '</option>' + categories + '</select></div><div class="field"><label>' + (en ? 'Account' : '账户') + '</label><select id="fix-account"><option value="">' + (en ? 'To confirm' : '账户待确认') + '</option>' + accounts + '</select></div><button class="save-btn" onclick="saveErrorRow()">' + (en ? 'Save corrected row' : '修正并保存') + '</button>');
+        document.getElementById('fix-date').value = (value.date || '').replace(' ', 'T').slice(0,19);
         document.getElementById('fix-category').value = value.category || '';
         document.getElementById('fix-account').value = value.account || '';
         window.pendingErrorRow = value;
@@ -376,7 +621,8 @@
         if (!window.pendingErrorRow) return;
         const row = window.pendingErrorRow;
         const enteredDate = document.getElementById('fix-date').value;
-        row.date = enteredDate.length === 10 ? enteredDate + 'T00:00:00' : enteredDate.replace('T', ' ') + ':00';
+        if (!enteredDate || !(Number(el('fix-amount').value) > 0)) return toast(pick('请填写日期和金额', 'Check the date and amount'), true);
+        row.date = enteredDate.length === 16 ? enteredDate + ':00' : enteredDate;
         row.amount = document.getElementById('fix-amount').value;
         row.kind = document.getElementById('fix-kind').value;
         row.category = document.getElementById('fix-category').value;
@@ -387,8 +633,158 @@
         closeModal();
     };
 
-    document.addEventListener('DOMContentLoaded', function () {
-        updateLanguage();
-        if (window.Ledger) Ledger.ready();
+    function welcome() {
+        if (el('modal').classList.contains('show')) return;
+        show(sheetHeader('拾账 · Pocket Ledger') + '<p class="settings-note" id="intro"></p>' +
+            '<select id="lang" onchange="welcomeLanguage()"><option value="zh">中文</option><option value="en">English</option></select>' +
+            '<button class="save-btn" id="start" onclick="finishWelcome()"></button>');
+        el('lang').value = state.prefs.language;
+        welcomeLanguage();
+    }
+    window.welcomeLanguage = function () {
+        const en = el('lang').value === 'en';
+        const text = '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。';
+        el('intro').textContent = en ? translations[text] : text;
+        el('start').textContent = en ? 'Get started' : '开始使用';
+    };
+    window.finishWelcome = function () {
+        state.prefs.language = el('lang').value;
+        state.prefs.onboarded = '1';
+        native('setPref', 'language', state.prefs.language);
+        native('setPref', 'onboarded', '1');
+        closeModal();
+        render();
+    };
+    window.toggleLanguage = function () {
+        state.prefs.language = pick('en', 'zh');
+        native('setPref', 'language', state.prefs.language);
+        render();
+    };
+    window.clearFlow = () => confirmClear(false);
+    window.resetFlow = () => confirmClear(true);
+    function confirmClear(reset) {
+        const code = reset ? 'RESET APP' : 'CLEAR TRANSACTIONS';
+        show(sheetHeader(trText(reset ? '恢复初始设置' : '只清空交易')) +
+            '<p class="settings-note">' + trText('请输入 ' + code) + '</p><input id="confirmText" autocomplete="off">' +
+            '<button class="save-btn" id="clearButton">' + trText(reset ? '确认恢复' : '确认清空') + '</button>');
+        el('clearButton').onclick = function () {
+            if (el('confirmText').value !== code) return toast(pick('确认文字不正确', 'The confirmation text does not match'), true);
+            native(reset ? 'resetAll' : 'clearTransactions');
+            closeModal();
+        };
+    }
+    window.navigate = function (name) {
+        if (page !== name) {
+            selection.clear();
+            deleted.length = 0;
+            pendingDelete = null;
+            showUndoDelete();
+            if (name !== 'reports') reportDrillCategory = '';
+            if (name !== 'transactions') filter = '全部';
+            updateReceiptRetention();
+        }
+        page = name;
+        document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.id === name));
+        document.querySelectorAll('.nav [data-page]').forEach(button => button.classList.toggle('active', button.dataset.page === name));
+        render();
+        window.scrollTo(0, 0);
+    };
+    window.handleBack = function () {
+        if (el('modal').classList.contains('show')) closeModal();
+        else if (selection.size) cancelSelection();
+        else if (reportDrillCategory) exitCategoryDrill();
+        else if (page !== 'home') navigate('home');
+        else return false;
+        return true;
+    };
+    function snapshot(raw) {
+        const next = JSON.parse(raw);
+        const reset = next.prefs.onboarded === '0' && state.prefs.onboarded === '1';
+        state = next;
+        if (reset) {
+            Object.keys(localStorage).filter(key => key.startsWith('budget-alert-')).forEach(key => localStorage.removeItem(key));
+            period = 'month';
+            periodOffset = 0;
+            navigate('home');
+        } else render();
+        if (state.prefs.onboarded === '0') welcome();
+        if (window.Ledger) native('categorySummary', today().slice(0, 7));
+        updateReceiptRetention();
+    }
+    function importComplete(result) {
+        setImportBusy(false);
+        el('sheet').innerHTML = '';
+        closeModal();
+        const summary = [['新增', result.added], ['重复', result.duplicates], ['失败跳过', result.skipped], ['待确认', result.pending], ['异常行', result.errors]];
+        toast(summary.map(([key, value]) => trText(key) + ' ' + value).join(' · '));
+    }
+    window.nativeResult = function (method, value) {
+        switch (method) {
+            case 'snapshot':
+                snapshot(value);
+                break;
+            case 'categorySummary':
+                state.categoryBudgets = JSON.parse(value).categories.filter(c => c.budget > 0);
+                renderCategoryBudgets();
+                checkBudgetAlerts();
+                break;
+            case 'report': {
+                const data = JSON.parse(value);
+                if (page === 'reports' && currentReport === JSON.stringify([data.from, data.to, data.selectedCategory])) renderReport(data);
+                break;
+            }
+            case 'editTransaction': {
+                const row = JSON.parse(value);
+                if (row.id) entry(row);
+                break;
+            }
+            case 'deleteTransaction':
+                if (pendingDelete) deleted.push(pendingDelete);
+                pendingDelete = null;
+                showUndoDelete();
+                break;
+            case 'restored':
+                restoring = false;
+                deleted.pop();
+                showUndoDelete();
+                toast(pick('已撤销删除', 'Deletion undone'));
+                break;
+            case 'saved':
+                if (el('saveEntryButton')) {
+                    el('saveEntryButton').disabled = false;
+                    closeModal();
+                }
+                toast(pick('已保存', 'Saved'));
+                break;
+            case 'preview':
+                preview(JSON.parse(value));
+                break;
+            case 'imported':
+                importComplete(JSON.parse(value));
+                break;
+            case 'errorDetails':
+                showErrorRow(value);
+                break;
+            case 'image':
+                if (imageTarget && imageTarget === el('receiptRef')) {
+                    imageTarget.value = value;
+                    el('receiptPreview').innerHTML = '<img alt="' + pick('小票', 'Receipt') + '" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(value) + '">';
+                    updateReceiptRetention();
+                }
+                imageTarget = null;
+                break;
+            case 'error':
+                if (value === '撤销失败') restoring = false;
+                if (value === '删除失败') pendingDelete = null;
+                showUndoDelete();
+                if (el('saveEntryButton')) el('saveEntryButton').disabled = false;
+                if (importing) setImportBusy(false);
+                toast(trText(value), true);
+                break;
+        }
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.Ledger) native('ready');
+        else render();
     });
 })();

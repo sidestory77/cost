@@ -17,16 +17,17 @@ import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -37,10 +38,18 @@ public final class WeChatBill {
     private static final int MAX_XML_BYTES = 16 * 1024 * 1024;
     private static final int MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
     private static final int MAX_DETAIL_ROWS = 10000;
-    private static final int MAX_ROWS = 10001;
+    private static final int MAX_HEADER_ROWS = 30;
     private static final int MAX_COLUMNS = 4096;
     private static final int MAX_CELL_LENGTH = 65536;
     private static final int MAX_XML_DEPTH = 64;
+    private static final DateTimeFormatter BILL_DATE = DateTimeFormatter.ofPattern("uuuu-M-d", Locale.ROOT)
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter BILL_DATE_TIME = DateTimeFormatter.ofPattern("uuuu-M-d'T'H:m[:s]", Locale.ROOT)
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter STORED_DATE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss", Locale.ROOT);
+    private static final Pattern ORIGINAL_ID = Pattern.compile(
+            "(?:原交易单号|原交易号|关联交易单号|原微信交易单号|原微信支付交易单号)[\\s\\p{Z}]*[:：]?[\\s\\p{Z}]*([A-Za-z0-9_-]{8,})");
+    private static final Pattern PADDING = Pattern.compile("^[\\s\\p{Z}]+|[\\s\\p{Z}]+$");
     private static final String[][] CATEGORY_KEYWORDS = {
             {"餐饮", "外卖", "美团", "饿了么", "餐饮", "咖啡", "奶茶", "食堂", "肯德基", "麦当劳", "星巴克", "必胜客", "瑞幸", "汉堡", "餐厅", "面馆"},
             {"交通", "地铁", "公交", "滴滴", "高德打车", "打车", "铁路", "12306", "加油", "停车", "共享单车", "哈啰", "曹操出行", "火车票"},
@@ -65,11 +74,11 @@ public final class WeChatBill {
         byte[] sheet = parts.get(sheetPath);
         if (sheet == null) throw new IOException("The first worksheet is missing");
 
-        List<List<String>> rows = readRows(sheet, sharedStrings);
+        List<SheetRow> rows = readRows(sheet, sharedStrings);
         Map<String, Integer> columns = null;
         int headerRow = -1;
-        for (int index = 0; index < Math.min(rows.size(), 30); index++) {
-            Map<String, Integer> candidate = findColumns(rows.get(index));
+        for (int index = 0; index < Math.min(rows.size(), MAX_HEADER_ROWS); index++) {
+            Map<String, Integer> candidate = findColumns(rows.get(index).cells);
             if (candidate.containsKey("date") && candidate.containsKey("amount") && candidate.containsKey("type") && candidate.containsKey("direction")) {
                 columns = candidate;
                 headerRow = index;
@@ -80,10 +89,12 @@ public final class WeChatBill {
 
         JSONArray result = new JSONArray();
         for (int index = headerRow + 1; index < rows.size(); index++) {
-            List<String> cells = rows.get(index);
-            if (isBlankRow(cells)) continue;
-            if (result.length() >= MAX_ROWS - 1) throw new IOException("The bill contains too many detail rows");
-            result.put(toTransaction(cells, columns));
+            SheetRow row = rows.get(index);
+            if (!row.malformed && isBlankRow(row.cells)) continue;
+            if (result.length() >= MAX_DETAIL_ROWS) throw new IOException("The bill contains too many detail rows");
+            JSONObject transaction = toTransaction(row.cells, columns);
+            if (row.malformed) transaction.put("error", "format");
+            result.put(transaction);
         }
         return result;
     }
@@ -192,17 +203,22 @@ public final class WeChatBill {
         return values;
     }
 
-    private static List<List<String>> readRows(byte[] xml, List<String> sharedStrings) throws Exception {
-        List<List<String>> rows = new ArrayList<>();
+    private static final class SheetRow {
+        final List<String> cells = new ArrayList<>();
+        boolean malformed;
+    }
+
+    private static List<SheetRow> readRows(byte[] xml, List<String> sharedStrings) throws Exception {
+        List<SheetRow> rows = new ArrayList<>();
         XmlPullParser parser = newParser(xml);
-        List<String> row = null;
+        SheetRow row = null;
         int rowDepth = -1;
         int event;
         while ((event = parser.next()) != XmlPullParser.END_DOCUMENT) {
             if (parser.getDepth() > MAX_XML_DEPTH) throw new IOException("The worksheet XML is too deeply nested");
             if (event == XmlPullParser.START_TAG && "row".equals(parser.getName())) {
-                if (rows.size() >= MAX_ROWS) throw new IOException("The worksheet has too many rows");
-                row = new ArrayList<>();
+                if (rows.size() >= MAX_DETAIL_ROWS + MAX_HEADER_ROWS) throw new IOException("The worksheet has too many rows");
+                row = new SheetRow();
                 rowDepth = parser.getDepth();
             } else if (row != null && event == XmlPullParser.START_TAG && "c".equals(parser.getName())) {
                 readCell(parser, row, sharedStrings);
@@ -215,11 +231,9 @@ public final class WeChatBill {
         return rows;
     }
 
-    private static void readCell(XmlPullParser parser, List<String> row, List<String> sharedStrings) throws Exception {
+    private static void readCell(XmlPullParser parser, SheetRow row, List<String> sharedStrings) throws Exception {
         String reference = attribute(parser, "r");
-        int column = columnIndex(reference);
-        if (column < 0 || column >= MAX_COLUMNS) throw new IOException("The worksheet contains an invalid or unsupported cell reference");
-        ensureColumn(row, column);
+        int column = reference.isEmpty() ? row.cells.size() : columnIndex(reference);
         String type = attribute(parser, "t");
         StringBuilder value = new StringBuilder();
         int cellDepth = parser.getDepth();
@@ -235,19 +249,29 @@ public final class WeChatBill {
                 throw new IOException("A worksheet cell is too deeply nested");
             }
         }
+        // A broken cell can be corrected in the app. Preserve the rest of the row for that form.
+        if (column < 0 || column >= MAX_COLUMNS || "e".equals(type)) {
+            row.malformed = true;
+            return;
+        }
+        ensureColumn(row.cells, column);
         String text = value.toString();
-        if ("s".equals(type)) {
+        if ("s".equals(type) && !text.isEmpty()) {
             try {
                 int index = Integer.parseInt(text.trim());
-                if (index < 0 || index >= sharedStrings.size()) throw new IOException("A shared string index is invalid");
+                if (index < 0 || index >= sharedStrings.size()) {
+                    row.malformed = true;
+                    return;
+                }
                 text = sharedStrings.get(index);
             } catch (NumberFormatException invalidIndex) {
-                throw new IOException("A shared string index is invalid", invalidIndex);
+                row.malformed = true;
+                return;
             }
         } else if ("b".equals(type)) {
             text = "1".equals(text) ? "TRUE" : "FALSE";
         }
-        row.set(column, text);
+        row.cells.set(column, text);
     }
 
     private static JSONObject toTransaction(List<String> cells, Map<String, Integer> columns) throws JSONException {
@@ -279,10 +303,12 @@ public final class WeChatBill {
         transaction.put("orderId", field(cells, columns, "orderId"));
         transaction.put("note", note);
         transaction.put("category", "支出".equals(kind) ? guessCategory(merchant, product) : "");
-        transaction.put("skipped", isFailedStatus(status));
+        transaction.put("skipped", shouldSkip(status, kind));
 
         String originalId = field(cells, columns, "originalWxId");
         if (originalId.isEmpty()) originalId = originalTransactionId(note);
+        if (originalId.isEmpty()) originalId = originalTransactionId(status);
+        if (originalId.isEmpty()) originalId = originalTransactionId(product);
         if (!originalId.isEmpty()) transaction.put("originalWxId", originalId);
         if (date.isEmpty()) transaction.put("error", "date");
         else if (amount.isEmpty()) transaction.put("error", "amount");
@@ -291,14 +317,17 @@ public final class WeChatBill {
     }
 
     private static String classify(String type, String direction, String status, String merchant, String product, String note) {
-        String normalizedType = type.toLowerCase(Locale.ROOT);
-        String searchText = (type + " " + product + " " + note).toLowerCase(Locale.ROOT);
-        if (containsAny(normalizedType, "退款", "退还", "退回")) return "退款";
+        if (containsAny(type, "转账", "红包", "还款", "充值", "提现", "理财通", "零钱通", "余额宝")) return "资金往来";
+        if (containsAny(type, "退款", "退还", "退回")) {
+            return direction.equals("支出") ? "资金往来" : "退款";
+        }
+        // An expense marked 已退款 is the original payment. Only the returning funds reduce spending.
+        if (direction.equals("支出")) return "支出";
+        if (containsAny(status, "退款", "退还", "退回") && !containsAny(type, "收款", "赞赏")) return "退款";
         if (direction.equals("中性")) return "资金往来";
-        if (containsAny(normalizedType, "转账", "红包", "还款", "充值", "提现", "理财通", "零钱通", "余额宝")) return "资金往来";
-        if (direction.equals("收入") && unconfirmedIncome(searchText, merchant)) return "收入待确认";
-        if (direction.equals("支出") || direction.equals("收入")) return direction;
-        if (isFailedStatus(status)) return "";
+        if (direction.equals("收入")) {
+            return unconfirmedIncome(type + " " + product + " " + note, merchant) ? "收入待确认" : "收入";
+        }
         return "";
     }
 
@@ -314,18 +343,30 @@ public final class WeChatBill {
         return "";
     }
 
-    private static boolean isFailedStatus(String status) {
-        String value = status == null ? "" : status.trim().toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Z}]+", "");
-        return containsAny(value, "失败", "关闭", "已撤销", "未支付", "待付款", "cancelled", "canceled", "closed", "failed", "unpaid", "pendingpayment");
+    private static boolean shouldSkip(String status, String kind) {
+        String value = status.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Z}]+", "");
+        if (kind.equals("支出") && containsAny(value, "支付成功", "付款成功") && value.contains("退款失败")) return false;
+        if (!kind.equals("支出") && containsAny(value, "退款中", "退款处理中", "退款申请中", "待退款", "退款待到账")) return true;
+        return containsAny(value, "失败", "关闭", "已撤销", "已取消", "未支付", "未付款", "待支付", "待付款",
+                "cancelled", "canceled", "closed", "failed", "unpaid", "pendingpayment");
     }
 
     private static String normalizeAmount(String raw) {
         if (raw == null) return "";
-        String value = raw.trim().replace(",", "").replace("，", "").replace("¥", "").replace("￥", "").replace("元", "").trim();
+        String value = raw.trim().replace('，', ',').replace("¥", "").replace("￥", "").replace("元", "").trim();
         if (value.startsWith("(") && value.endsWith(")")) value = value.substring(1, value.length() - 1).trim();
+        if (value.indexOf(',') >= 0) {
+            if (!value.matches("[+-]?\\d{1,3}(,\\d{3})++(?:\\.\\d+)?")) return "";
+            value = value.replace(",", "");
+        }
         try {
-            return new BigDecimal(value).abs().setScale(2, RoundingMode.HALF_UP).toPlainString();
-        } catch (NumberFormatException invalidAmount) {
+            BigDecimal amount = new BigDecimal(value).abs();
+            long wholeDigits = (long) amount.precision() - amount.scale();
+            if (wholeDigits > 17 || wholeDigits < -2) return "";
+            amount = amount.setScale(2, RoundingMode.HALF_UP);
+            if (amount.movePointRight(2).longValueExact() == 0) return "";
+            return amount.toPlainString();
+        } catch (NumberFormatException | ArithmeticException invalidAmount) {
             return "";
         }
     }
@@ -339,31 +380,30 @@ public final class WeChatBill {
                 long days = serial.setScale(0, RoundingMode.FLOOR).longValueExact();
                 long seconds = serial.subtract(BigDecimal.valueOf(days)).multiply(BigDecimal.valueOf(86400)).setScale(0, RoundingMode.HALF_UP).longValueExact();
                 if (seconds == 86400) { days++; seconds = 0; }
-                return format(LocalDate.of(1899, 12, 30).plusDays(days).atStartOfDay().plusSeconds(seconds));
+                // Serial 60 is Excel's fictitious leap day 1900-02-29.
+                if (days < 1 || days == 60 || days > 2958465) return "";
+                LocalDate epoch = LocalDate.of(1899, 12, days < 60 ? 31 : 30);
+                return format(epoch.plusDays(days).atStartOfDay().plusSeconds(seconds));
             } catch (ArithmeticException | DateTimeException invalidSerial) {
                 return "";
             }
         }
-        value = value.replace('/', '-').replace('年', '-').replace('月', '-').replace("日", "").replaceAll("[\\s\\p{Z}]+", " ").trim();
-        try { return format(LocalDateTime.parse(value, DateTimeFormatter.ISO_LOCAL_DATE_TIME)); } catch (DateTimeParseException ignored) { }
-        try { return format(OffsetDateTime.parse(value).toLocalDateTime()); } catch (DateTimeParseException ignored) { }
-        String[] patterns = {"uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m"};
-        for (String pattern : patterns) {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern, Locale.ROOT);
-            try { return format(LocalDateTime.parse(value, formatter)); } catch (DateTimeParseException ignored) { }
-            try { return format(LocalDate.parse(value, formatter).atStartOfDay()); } catch (DateTimeParseException ignored) { }
-        }
-        return "";
+        value = value.replace('/', '-').replace('年', '-').replace('月', '-').replace("日", "").replaceAll("[\\s\\p{Z}]+", "T");
+        try {
+            if (!value.contains(":")) return format(LocalDate.parse(value, BILL_DATE).atStartOfDay());
+            return format(LocalDateTime.parse(value, BILL_DATE_TIME));
+        } catch (DateTimeParseException ignored) { }
+        try { return format(LocalDateTime.parse(value, DateTimeFormatter.ISO_DATE_TIME)); }
+        catch (DateTimeParseException invalidDate) { return ""; }
     }
 
     private static String format(LocalDateTime value) {
-        return value.format(DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss", Locale.ROOT));
+        return value.format(STORED_DATE_TIME);
     }
 
     private static String originalTransactionId(String note) {
         if (note.isEmpty()) return "";
-        String expression = "(?:原交易单号|原交易号|关联交易单号|原微信交易单号)\\s*[:：]?\\s*([A-Za-z0-9_-]{8,})";
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(expression).matcher(note);
+        Matcher matcher = ORIGINAL_ID.matcher(note);
         return matcher.find() ? matcher.group(1) : "";
     }
 
@@ -404,7 +444,7 @@ public final class WeChatBill {
         addHeader(values, "wxId", "交易单号", "微信交易单号");
         addHeader(values, "orderId", "商户单号", "商户订单号");
         addHeader(values, "note", "备注", "附言");
-        addHeader(values, "originalWxId", "原交易单号", "原微信交易单号", "关联交易单号");
+        addHeader(values, "originalWxId", "原交易单号", "原交易号", "原微信交易单号", "原微信支付交易单号", "关联交易单号");
         return Collections.unmodifiableMap(values);
     }
 
@@ -413,14 +453,19 @@ public final class WeChatBill {
     }
 
     private static String normalizeHeader(String value) {
-        return value == null ? "" : value.replaceAll("[\\s\\p{Z}]+", "").trim();
+        return value == null ? "" : value.replace('（', '(').replace('）', ')').replace('／', '/').replaceAll("[\\s\\p{Z}]+", "");
     }
 
     private static String field(List<String> cells, Map<String, Integer> columns, String field) {
         Integer index = columns.get(field);
         if (index == null || index < 0 || index >= cells.size()) return "";
         String value = cells.get(index);
-        return value == null ? "" : value.trim();
+        if (value == null) return "";
+        value = PADDING.matcher(value).replaceAll("");
+        switch (value) {
+            case "/": case "／": case "-": case "--": case "—": return "";
+            default: return value;
+        }
     }
 
     private static XmlPullParser newParser(byte[] bytes) throws XmlPullParserException, IOException {

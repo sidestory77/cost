@@ -3,60 +3,89 @@ package com.lin.ledger;
 import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int PICK_XLSX = 51;
     private static final int PICK_IMAGE = 52;
+    private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
+    private static final String APP_URL = "file:///android_asset/index.html";
 
     private WebView webView;
     private Database database;
     private Receipts receipts;
-    private volatile JSONArray stagedRows;
-    private volatile Uri stagedImportUri;
+    private volatile boolean pageReady;
+
+    // Keep database reads, writes and file cleanup in the same order as the WebView calls.
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "ledger-worker"));
+    private JSONArray stagedRows;
+    private String pendingReceipt;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         database = new Database(this);
         receipts = new Receipts(this);
-        getWindow().setStatusBarColor(android.graphics.Color.rgb(248, 248, 244));
-        getWindow().setNavigationBarColor(android.graphics.Color.rgb(248, 248, 244));
-        getWindow().getDecorView().setSystemUiVisibility(
-                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-
+        createNotificationChannel();
         webView = new WebView(this);
-        setContentView(webView);
+        FrameLayout container = new FrameLayout(this);
+        container.addView(webView);
+        setContentView(container);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), container);
+        bars.setAppearanceLightStatusBars(true);
+        bars.setAppearanceLightNavigationBars(true);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (Build.VERSION.SDK_INT >= 35) {
+            // Android 15 lays the window out under the status bar and navigation controls.
+            ViewCompat.setOnApplyWindowInsetsListener(container, (view, insets) -> {
+                Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+        }
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
-        webView.getSettings().setAllowFileAccess(true);
+        webView.getSettings().setAllowFileAccess(false);
         webView.getSettings().setAllowContentAccess(false);
         webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-                return receiptResponse(url);
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !APP_URL.equals(request.getUrl().toString());
             }
 
             @Override
@@ -75,206 +104,273 @@ public final class MainActivity extends Activity {
         });
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new Bridge(), "Ledger");
-        webView.loadUrl("file:///android_asset/index.html");
-        createNotificationChannel();
+        webView.loadUrl(APP_URL);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 61);
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, POST_BUDGET_NOTIFICATIONS);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pageReady) runTask(this::sendSnapshot);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == POST_BUDGET_NOTIFICATIONS && pageReady && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            runTask(this::sendSnapshot);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!pageReady || webView == null) {
+            super.onBackPressed();
+            return;
+        }
+        webView.evaluateJavascript("window.handleBack && window.handleBack()", handled -> {
+            if (webView != null && !"true".equals(handled)) super.onBackPressed();
+        });
     }
 
     private void send(String method, String value) {
         String safe = JSONObject.quote(value == null ? "" : value);
-        runOnUiThread(() -> webView.evaluateJavascript(
-                "window.nativeResult && window.nativeResult(" + JSONObject.quote(method) + "," + safe + ")", null));
+        runOnUiThread(() -> {
+            if (webView != null && !isFinishing()) {
+                webView.evaluateJavascript("window.nativeResult && window.nativeResult("
+                        + JSONObject.quote(method) + "," + safe + ")", null);
+            }
+        });
     }
 
     private void sendSnapshot() {
         send("snapshot", database.snapshot(""));
     }
 
-    private void releaseStagedImport() {
-        if (stagedImportUri == null) return;
-        try {
-            getContentResolver().releasePersistableUriPermission(stagedImportUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-            // The picker may have granted a temporary URI without a persistent permission.
-        }
-        stagedImportUri = null;
+    private interface Task {
+        void run() throws Exception;
     }
 
-    private void pruneReceipts() {
-        receipts.prune(new HashSet<>());
+    private void runTask(Task task) {
+        runTask(task, "操作失败，请重试");
+    }
+
+    private synchronized void runTask(Task task, String failure) {
+        if (worker.isShutdown()) return;
+        worker.execute(() -> {
+            try {
+                task.run();
+            } catch (Exception error) {
+                send("error", failure);
+            }
+        });
+    }
+
+    private void openPicker(int request, String mime) {
+        runOnUiThread(() -> {
+            if (webView == null || isFinishing()) return;
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mime);
+            try {
+                startActivityForResult(intent, request);
+            } catch (ActivityNotFoundException error) {
+                send("error", "无法打开系统文件选择器");
+            }
+        });
+    }
+
+    private void clearData(boolean reset) {
+        if (reset) database.resetAll();
+        else database.clearTransactions();
+        stagedRows = null;
+        pendingReceipt = null;
+        receipts.prune(database.receiptTokens());
+        sendSnapshot();
+    }
+
+    private static long cents(String amount) {
+        return new BigDecimal(amount.trim()).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 
     private final class Bridge {
-        @JavascriptInterface public void ready() { sendSnapshot(); }
-        @JavascriptInterface public void refresh() { sendSnapshot(); }
-
-        @JavascriptInterface public void saveTransaction(String raw) {
-            try {
-                long id = database.saveTransaction(new JSONObject(raw));
-                send("saved", String.valueOf(id));
-                sendSnapshot();
-            } catch (Exception error) {
-                send("error", error.getMessage());
-            }
+        @JavascriptInterface public void ready() {
+            pageReady = true;
+            refresh();
         }
 
-        @JavascriptInterface public void editTransaction(long id) { send("editTransaction", database.getTransaction(id)); }
+        @JavascriptInterface public void refresh() { runTask(MainActivity.this::sendSnapshot); }
+
+        @JavascriptInterface public void saveTransaction(String raw) {
+            runTask(() -> {
+                long id;
+                try {
+                    id = database.saveTransaction(new JSONObject(raw));
+                } catch (IllegalArgumentException invalid) {
+                    send("error", invalid.getMessage());
+                    return;
+                }
+                send("saved", String.valueOf(id));
+                sendSnapshot();
+            }, "无法保存这笔交易");
+        }
+
+        @JavascriptInterface public void editTransaction(long id) {
+            runTask(() -> send("editTransaction", database.getTransaction(id)));
+        }
 
         @JavascriptInterface public void deleteTransaction(long id) {
-            database.deleteTransactions(new JSONArray().put(id));
-            sendSnapshot();
+            runTask(() -> {
+                database.deleteTransaction(id);
+                send("deleteTransaction", "");
+                sendSnapshot();
+            }, "删除失败");
         }
 
         @JavascriptInterface public void restoreTransaction(String raw) {
-            try {
+            runTask(() -> {
                 database.restoreTransaction(new JSONObject(raw));
+                send("restored", "");
                 sendSnapshot();
-            } catch (Exception error) {
-                send("error", "撤销失败");
-            }
+            }, "撤销失败");
         }
 
         @JavascriptInterface public void deleteTransactions(String ids) {
-            try {
+            runTask(() -> {
                 database.deleteTransactions(new JSONArray(ids));
                 sendSnapshot();
-            } catch (JSONException error) {
-                send("error", error.getMessage());
-            }
+            }, "删除失败");
         }
 
         @JavascriptInterface public void importFile() {
-            runOnUiThread(() -> {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-                startActivityForResult(intent, PICK_XLSX);
-            });
+            openPicker(PICK_XLSX, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         }
 
         @JavascriptInterface public void confirmImport() {
-            if (stagedRows == null) {
-                send("error", "没有待导入的账单");
-                return;
-            }
-            JSONObject result = database.importRows(stagedRows);
-            stagedRows = null;
-            releaseStagedImport();
-            send("imported", result.toString());
-            sendSnapshot();
+            runTask(() -> {
+                if (stagedRows == null) {
+                    send("error", "没有待导入的账单");
+                    return;
+                }
+                JSONObject result = database.importRows(stagedRows);
+                stagedRows = null;
+                send("imported", result.toString());
+                sendSnapshot();
+            }, "导入失败，请重试");
         }
 
-        @JavascriptInterface public void cancelImport() {
-            stagedRows = null;
-            releaseStagedImport();
-        }
+        @JavascriptInterface public void cancelImport() { runTask(() -> stagedRows = null); }
 
         @JavascriptInterface public void addAccount(String name, String balance, String openingDate) {
-            try {
-                if (name.trim().isEmpty()) throw new IllegalArgumentException();
-                String normalized = balance == null ? "" : balance.trim();
-                Long cents = normalized.isEmpty() ? null : Math.round(Double.parseDouble(normalized) * 100);
-                database.addAccount(name.trim(), cents, openingDate);
+            runTask(() -> {
+                Long amount = balance == null || balance.trim().isEmpty() ? null : cents(balance);
+                database.addAccount(name.trim(), amount, openingDate);
                 database.setPreference("lastAccount", name.trim());
                 sendSnapshot();
-            } catch (Exception error) {
-                send("error", "账户金额无效或名称为空");
-            }
+            }, "请检查账户名称、金额和起算日期");
         }
 
         @JavascriptInterface public void saveBudget(String month, String amount) {
-            try {
-                database.saveBudget(month, Math.round(Double.parseDouble(amount) * 100));
+            runTask(() -> {
+                database.saveBudget(month, cents(amount));
                 sendSnapshot();
-            } catch (Exception error) { send("error", "预算金额无效"); }
+            }, "预算金额无效");
         }
 
         @JavascriptInterface public void saveCategoryBudget(String category, String amount) {
-            try {
-                database.saveCategoryBudget(category, Math.round(Double.parseDouble(amount) * 100));
-                sendSnapshot();
-            } catch (Exception error) { send("error", "预算金额无效"); }
+            // The form submits all rows, followed by a single refresh.
+            runTask(() -> database.saveCategoryBudget(category, cents(amount)), "预算金额无效");
         }
 
         @JavascriptInterface public void addCategory(String name, String parent) {
-            database.addCategory(name, parent);
-            sendSnapshot();
-        }
-
-        @JavascriptInterface public void adjust(long id, String field, String value) {
-            database.adjustTransaction(id, field, value);
-            sendSnapshot();
-        }
-
-        @JavascriptInterface public void assignAccounts(String ids, String account) {
-            try {
-                database.assignAccounts(new JSONArray(ids), account);
+            runTask(() -> {
+                database.addCategory(name, parent);
                 sendSnapshot();
-            } catch (JSONException error) { send("error", error.getMessage()); }
-        }
-
-        @JavascriptInterface public void report(String from, String to, String category) {
-            send("report", database.totals(from, to, category).toString());
-        }
-
-        @JavascriptInterface public void categorySummary(String month) {
-            send("categorySummary", database.categorySummary(month).toString());
-        }
-
-        @JavascriptInterface public void learnRule(String merchant, String product, String category) {
-            database.learnRule(merchant, product, category);
-            sendSnapshot();
-        }
-
-        @JavascriptInterface public void setPref(String key, String value) { database.setPreference(key, value); }
-
-        @JavascriptInterface public void clearTransactions() {
-            database.clearTransactions();
-            sendSnapshot();
-        }
-
-        @JavascriptInterface public void resetAll() {
-            database.resetAll();
-            pruneReceipts();
-            sendSnapshot();
-        }
-
-        @JavascriptInterface public void editImportError(long id) { send("errorDetails", database.getImportError(id)); }
-
-        @JavascriptInterface public void fixError(long id, String raw) {
-            try {
-                database.fixImportError(id, new JSONObject(raw));
-                sendSnapshot();
-            } catch (Exception error) { send("error", "修正内容无效"); }
-        }
-
-        @JavascriptInterface public void removeError(long id) {
-            database.deleteImportError(id);
-            sendSnapshot();
-        }
-
-        @JavascriptInterface public void keepReceipts(String json) {
-            try {
-                JSONArray values = new JSONArray(json);
-                Set<String> tokens = new HashSet<>();
-                for (int index = 0; index < values.length(); index++) tokens.add(values.optString(index));
-                receipts.prune(tokens);
-            } catch (JSONException ignored) { }
-        }
-
-        @JavascriptInterface public void chooseImage() {
-            runOnUiThread(() -> {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/*");
-                startActivityForResult(intent, PICK_IMAGE);
             });
         }
 
-        @JavascriptInterface public void notifyBudget(String title, String body) { showNotification(title, body); }
+        @JavascriptInterface public void adjust(long id, String field, String value) {
+            runTask(() -> {
+                database.adjustTransaction(id, field, value);
+                sendSnapshot();
+            });
+        }
+
+        @JavascriptInterface public void assignAccounts(String ids, String account) {
+            batchUpdate(ids, "account", account);
+        }
+
+        @JavascriptInterface public void batchUpdate(String ids, String field, String value) {
+            runTask(() -> {
+                database.batchUpdate(new JSONArray(ids), field, value);
+                sendSnapshot();
+            }, "无法批量修改交易");
+        }
+
+        @JavascriptInterface public void report(String from, String to, String category) {
+            runTask(() -> send("report", database.totals(from, to, category).toString()), "无法读取报表");
+        }
+
+        @JavascriptInterface public void categorySummary(String month) {
+            runTask(() -> send("categorySummary", database.categorySummary(month).toString()));
+        }
+
+        @JavascriptInterface public void learnRule(String merchant, String product, String category) {
+            runTask(() -> {
+                database.learnRule(merchant, product, category);
+                sendSnapshot();
+            });
+        }
+
+        @JavascriptInterface public void setPref(String key, String value) {
+            runTask(() -> database.setPreference(key, value));
+        }
+
+        @JavascriptInterface public void clearTransactions() { runTask(() -> clearData(false)); }
+
+        @JavascriptInterface public void resetAll() { runTask(() -> clearData(true)); }
+
+        @JavascriptInterface public void editImportError(long id) {
+            runTask(() -> send("errorDetails", database.getImportError(id)));
+        }
+
+        @JavascriptInterface public void fixError(long id, String raw) {
+            runTask(() -> {
+                database.fixImportError(id, new JSONObject(raw));
+                sendSnapshot();
+            }, "修正内容无效");
+        }
+
+        @JavascriptInterface public void removeError(long id) {
+            runTask(() -> {
+                database.deleteImportError(id);
+                sendSnapshot();
+            });
+        }
+
+        @JavascriptInterface public void keepReceipts(String json) {
+            runTask(() -> {
+                JSONArray values = new JSONArray(json);
+                Set<String> tokens = new HashSet<>(database.receiptTokens());
+                for (int index = 0; index < values.length(); index++) tokens.add(values.optString(index));
+                // A snapshot can arrive before the image callback has updated the editor.
+                if (pendingReceipt != null) {
+                    if (tokens.contains(pendingReceipt)) pendingReceipt = null;
+                    else tokens.add(pendingReceipt);
+                }
+                receipts.prune(tokens);
+            });
+        }
+
+        @JavascriptInterface public void chooseImage() { openPicker(PICK_IMAGE, "image/*"); }
+
+        @JavascriptInterface public boolean notifyBudget(String title, String body) {
+            return showNotification(title, body);
+        }
     }
 
     @Override
@@ -283,63 +379,64 @@ public final class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (requestCode == PICK_XLSX) {
-            stagedRows = null;
-            releaseStagedImport();
-            stagedImportUri = uri;
-            try {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (SecurityException ignored) {
-                stagedImportUri = null;
-            }
-            new Thread(() -> {
-                try {
-                    JSONArray rows;
-                    try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
-                        rows = WeChatBill.parse(input);
-                    }
-                    stagedRows = rows;
-                    JSONObject summary = database.previewRows(rows);
-                    send("preview", summary.toString());
-                } catch (Exception error) {
-                    releaseStagedImport();
-                    send("error", "无法读取账单，请确认是微信导出的 .xlsx 文件。");
+            runTask(() -> {
+                // Only parsed rows survive until confirmation. The picker's temporary grant suffices.
+                stagedRows = null;
+                JSONArray rows;
+                try (InputStream input = getContentResolver().openInputStream(uri)) {
+                    rows = WeChatBill.parse(input);
                 }
-            }, "wechat-bill-import").start();
+                JSONObject summary = database.previewRows(rows);
+                stagedRows = rows;
+                send("preview", summary.toString());
+            }, "无法读取账单，请确认是微信导出的 .xlsx 文件。");
         } else if (requestCode == PICK_IMAGE) {
-            new Thread(() -> {
-                try {
-                    String token = receipts.importImage(uri);
-                    runOnUiThread(() -> send("image", token));
-                } catch (IOException error) {
-                    runOnUiThread(() -> send("error", "无法读取这张小票图片。"));
-                }
-            }, "receipt-import").start();
+            runTask(() -> {
+                pendingReceipt = receipts.importImage(uri);
+                send("image", pendingReceipt);
+            }, "无法读取这张小票图片。");
         }
     }
 
     private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            manager.createNotificationChannel(new NotificationChannel("budget", "预算提醒", NotificationManager.IMPORTANCE_DEFAULT));
-        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel("budget", "预算提醒", NotificationManager.IMPORTANCE_DEFAULT));
     }
 
-    private void showNotification(String title, String body) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "budget")
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setAutoCancel(true);
+    private boolean showNotification(String title, String body) {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        manager.notify(title.hashCode() ^ body.hashCode(), builder.build());
+        if (manager == null || !manager.areNotificationsEnabled()) return false;
+        NotificationChannel channel = manager.getNotificationChannel("budget");
+        if (channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+        try {
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "budget")
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(true);
+            manager.notify(title.hashCode() ^ body.hashCode(), builder.build());
+            return true;
+        } catch (SecurityException unavailable) {
+            return false;
+        }
     }
 
     @Override
     protected void onDestroy() {
-        if (webView != null) webView.destroy();
-        if (database != null) database.close();
+        pageReady = false;
+        if (webView != null) {
+            webView.removeJavascriptInterface("Ledger");
+            if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).removeView(webView);
+            webView.destroy();
+            webView = null;
+        }
+        synchronized (this) {
+            worker.execute(database::close);
+            worker.shutdown();
+        }
         super.onDestroy();
     }
 }

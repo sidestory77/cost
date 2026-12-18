@@ -111,6 +111,97 @@ public final class WeChatBillTest extends TestCase {
         } catch (IOException expected) { }
     }
 
+    public void testInvalidDatesStayInErrorRowsAndValidDatesKeepBillTime() throws Exception {
+        JSONArray rows = detailRows(
+                new String[]{"2026-02-29 10:40:50", "商户消费", "食堂", "午餐", "支出", "10"},
+                new String[]{"2026年4月31日", "商户消费", "食堂", "午餐", "支出", "10"},
+                new String[]{"2026/4/30 24:00", "商户消费", "食堂", "午餐", "支出", "10"},
+                new String[]{"0", "商户消费", "食堂", "午餐", "支出", "10"},
+                new String[]{"2024年2月29日 7:05", "商户消费", "食堂", "早餐", "支出", "10"},
+                new String[]{"2026-10-01T00:04:00+08:00", "商户消费", "食堂", "早餐", "支出", "10"},
+                new String[]{"2026/4/30", "商户消费", "食堂", "午餐", "支出", "10"});
+
+        assertEquals(7, rows.length());
+        for (int i = 0; i < 4; i++) assertEquals("date", rows.getJSONObject(i).getString("error"));
+        assertEquals("2026-02-29 10:40:50", rows.getJSONObject(0).getString("date"));
+        assertEquals("2024-02-29T07:05:00", rows.getJSONObject(4).getString("date"));
+        assertEquals("2026-10-01T00:04:00", rows.getJSONObject(5).getString("date"));
+        assertEquals("2026-04-30T00:00:00", rows.getJSONObject(6).getString("date"));
+    }
+
+    public void testPlaceholdersAndOriginalTransactionIds() throws Exception {
+        JSONArray rows = detailRows(
+                new String[]{"2026-02-01", "商户消费", "商店", "/", "支出", "22", "\u3000/\u3000", "支付成功", "--"},
+                new String[]{"2026-02-02", "商户消费-退款", "商店", "商品", "收入", "10", "银行卡(6789)", "退款成功", "wx-refund-1\t", "", "原微信交易单号：wx-original-1", "／"},
+                new String[]{"2026-02-02", "退款", "商店", "商品", "收入", "12", "-", "退款成功", "wx-refund-2", "", "原交易单号：wx-other-id", "wx-original-2"},
+                new String[]{"2026-02-03", "其他", "／", "", "收入", "5", "微信零钱"});
+
+        assertEquals("", rows.getJSONObject(0).getString("account"));
+        assertEquals("", rows.getJSONObject(0).getString("wxId"));
+        assertEquals("", rows.getJSONObject(0).getString("product"));
+        assertEquals("银行卡(6789)", rows.getJSONObject(1).getString("account"));
+        assertEquals("wx-refund-1", rows.getJSONObject(1).getString("wxId"));
+        assertEquals("wx-original-1", rows.getJSONObject(1).getString("originalWxId"));
+        assertEquals("wx-original-2", rows.getJSONObject(2).getString("originalWxId"));
+        assertEquals("", rows.getJSONObject(2).getString("account"));
+        assertEquals("收入待确认", rows.getJSONObject(3).getString("kind"));
+    }
+
+    public void testRefundAndPaymentStatuses() throws Exception {
+        JSONArray rows = detailRows(
+                new String[]{"2026-01-31", "商户消费", "食堂", "午餐", "支出", "15", "零钱", "已部分退款(¥10.00)"},
+                new String[]{"2026-02-01", "商户消费", "食堂", "午餐", "收入", "10", "零钱", "退款已到账"},
+                new String[]{"2026-02-02", "商户消费-退款", "食堂", "午餐", "中性", "5", "零钱", "退款成功（原交易单号: wx-original-3）"},
+                new String[]{"2026-02-02", "商户消费", "食堂", "午餐", "支出", "20", "零钱", "支付成功（退款失败）"},
+                new String[]{"2026-02-02", "商户消费-退款", "食堂", "午餐", "收入", "20", "零钱", "退款处理中"},
+                new String[]{"2026-02-03", "微信红包-退回", "同学", "红包", "收入", "2", "零钱", "已退回"},
+                new String[]{"2026-02-03", "转账退款", "同学", "", "收入", "2", "零钱", "已退款"},
+                new String[]{"2026-02-03", "二维码收款-退款", "同学", "", "支出", "2", "零钱", "退款成功"},
+                new String[]{"2026-02-03", "商户消费", "食堂", "午餐", "支出", "8", "零钱", "待支付"});
+
+        assertEquals("支出", rows.getJSONObject(0).getString("kind"));
+        assertFalse(rows.getJSONObject(0).getBoolean("skipped"));
+        assertEquals("退款", rows.getJSONObject(1).getString("kind"));
+        assertEquals("退款", rows.getJSONObject(2).getString("kind"));
+        assertEquals("wx-original-3", rows.getJSONObject(2).getString("originalWxId"));
+        assertFalse(rows.getJSONObject(3).getBoolean("skipped"));
+        assertTrue(rows.getJSONObject(4).getBoolean("skipped"));
+        for (int i = 5; i <= 7; i++) assertEquals("资金往来", rows.getJSONObject(i).getString("kind"));
+        assertTrue(rows.getJSONObject(8).getBoolean("skipped"));
+    }
+
+    public void testMalformedCellsDoNotDiscardLaterTransactions() throws Exception {
+        String[] headers = {"交易时间", "交易类型", "收/支", "金额（元）", "支付方式"};
+        String sheet = "<worksheet><sheetData><row>" + inline("A1", "微信支付账单明细") + "</row>" +
+                "<row>" + sharedCells(2, headers.length) + "</row>" +
+                "<row>" + inline("A3", "2026-05-21") + inline("B3", "商户消费") + inline("C3", "支出") +
+                numeric("D3", "11.35") + shared("E3", 777) + "</row>" +
+                "<row>" + inline("A4", "2026-05-22") + inline("B4", "商户消费") + inline("C4", "支出") +
+                inline("D4", "1,12") + inline("E4", "微信") + "</row>" +
+                "<row>" + inline("A5", "2026-05-23") + inline("B5", "商户消费") + inline("C5", "支出") +
+                inline("D5", "￥1，200.22元") + inline("E5", "微信") + "</row></sheetData></worksheet>";
+        JSONArray rows = WeChatBill.parse(workbook(headers, sheet));
+        assertEquals(3, rows.length());
+        assertEquals("format", rows.getJSONObject(0).getString("error"));
+        assertEquals("11.35", rows.getJSONObject(0).getString("amount"));
+        assertEquals("amount", rows.getJSONObject(1).getString("error"));
+        assertEquals("1200.22", rows.getJSONObject(2).getString("amount"));
+        assertFalse(rows.getJSONObject(2).has("error"));
+    }
+
+    private static JSONArray detailRows(String[]... details) throws Exception {
+        String[] headers = {"交易时间", "交易类型", "交易对方", "商品", "收/支", "金额(元)", "支付方式", "当前状态", "交易单号", "商户单号", "备注", "原交易单号"};
+        StringBuilder sheet = new StringBuilder("<worksheet><sheetData><row>").append(sharedCells(1, headers.length)).append("</row>");
+        int row = 2;
+        for (String[] values : details) {
+            sheet.append("<row>");
+            for (int i = 0; i < values.length; i++) sheet.append(inline(String.valueOf((char) ('A' + i)) + row, values[i]));
+            sheet.append("</row>");
+            row++;
+        }
+        return WeChatBill.parse(workbook(headers, sheet.append("</sheetData></worksheet>").toString()));
+    }
+
     private static ByteArrayInputStream workbook(String[] sharedStrings, String sheet) throws IOException {
         String workbookXml = "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Bill\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>";
         String relations = "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>";
