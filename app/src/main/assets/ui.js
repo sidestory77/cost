@@ -280,7 +280,7 @@
             '<div id="transferFields" style="display:none"><div class="field"><label>' + (currentLanguage() ? 'From account' : '转出账户') + '</label><select id="fromAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div><div class="field"><label>' + (currentLanguage() ? 'To account' : '转入账户') + '</label><select id="toAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div></div>' +
             '<div class="field" id="refundOriginalField" style="display:none"><label>' + (currentLanguage() ? 'Original expense' : '关联原消费') + '</label><select id="refundOriginal" onchange="selectRefundOriginal()"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + state.transactions.filter(function (transaction) { return transaction.kind === '支出' && transaction.id !== item.id; }).map(function (transaction) { return '<option value="' + transaction.id + '">' + esc((transaction.merchant || transaction.type) + ' · ' + transaction.date.slice(0, 10) + ' · ' + money(transaction.amount)) + '</option>'; }).join('') + '</select></div>' +
             '<div class="field" id="flowDirectionField" style="display:none"><label>' + (currentLanguage() ? 'Direction' : '资金方向') + '</label><select id="flowDirection"><option value="中性">' + pick('中性', 'Neutral') + '</option><option value="支出">' + (currentLanguage() ? 'Outflow' : '支出') + '</option><option value="收入">' + (currentLanguage() ? 'Inflow' : '收入') + '</option></select></div>' +
-            '<div class="field"><label>' + pick('时间（北京时间）', 'Date and time (China time)') + '</label><input id="date" type="datetime-local" step="1" value="' + esc(entryTime(item.date)) + '"></div>' +
+            '<div class="field"><label>' + pick('时间', 'Date and time') + '</label><input id="date" type="datetime-local" step="1" value="' + esc(entryTime(item.date)) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Merchant' : '交易对方') + '</label><input id="merchant" value="' + esc(item.merchant) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Item' : '商品') + '</label><input id="product" value="' + esc(item.product) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Note' : '备注') + '</label><textarea id="note">' + esc(item.note) + '</textarea></div>' +
@@ -386,6 +386,16 @@
         const account = row.kind === '账户转账' ? row.fromAccount + ' → ' + row.toAccount : row.account || trText('账户待确认');
         const label = row.kind === '支出' ? trText(row.category || row.kind) : trText(row.kind);
         const title = row.merchant || row.product || trText(row.type || row.kind);
+        const details = [];
+        if (row.product && row.product !== title) details.push(pick('商品 ', 'Item ') + row.product);
+        if (row.note) details.push(pick('备注 ', 'Note ') + row.note);
+        if (row.type && row.type !== row.kind) details.push(pick('类型 ', 'Type ') + trText(row.type));
+        if (row.kind === '资金往来' && row.direction) details.push(pick('方向 ', 'Direction ') + trText(row.direction));
+        if (row.kind === '账户转账') details.push(pick('转账 ', 'Transfer ') + row.fromAccount + ' → ' + row.toAccount);
+        if (row.kind === '退款' && row.originalId) {
+            const original = state.transactions.find(transaction => Number(transaction.id) === Number(row.originalId));
+            details.push(pick('关联原消费 ', 'Original ') + (original ? [original.merchant || original.product || trText('支出'), original.date.slice(0, 10), money(original.amount)].join(' · ') : '#' + row.originalId));
+        }
         const icon = selected ? '✓' : icons[row.category] || '◈';
         const action = selectable && choosing ? 'toggleSelect(' + row.id + ')' : 'editRow(' + row.id + ')';
         const selectableRow = selectable && isBulkEligible(row);
@@ -394,7 +404,8 @@
             (selectable ? '<button class="tx-icon" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected + '" ' +
             (selectableRow ? 'onclick="event.stopPropagation();toggleSelect(' + row.id + ')"' : 'disabled title="' + trText('笔已关联退款需单独编辑') + '"') + '>' + icon + '</button>' : '<div class="tx-icon">' + icon + '</div>') +
             '<div class="tx-info"><div class="tx-name">' + esc(title) + '</div><div class="tx-detail">' + esc(label + ' · ' + account) + '</div>' +
-            '<div class="tx-date">' + esc(row.date.replace('T', ' ').slice(0, 16)) + (row.receiptUri ? ' · ' + pick('有小票', 'Receipt') : '') + '</div></div>' +
+            (details.length ? '<div class="tx-extra">' + details.map(value => '<div>' + esc(value) + '</div>').join('') + '</div>' : '') +
+            '<div class="tx-date">' + esc(row.date.replace('T', ' ').slice(0, 16)) + (row.receiptUri ? ' · ' + pick('有小票', 'Receipt') : '') + (row.imported ? ' · ' + pick('导入', 'Imported') : '') + '</div></div>' +
             '<div class="tx-right"><div class="tx-amount' + (incoming ? ' income' : '') + '">' + (incoming ? '+' : outgoing ? '−' : '') + money(row.amount) + '</div>' +
             (badge ? '<span class="tx-badge">' + esc(trText(badge)) + '</span>' : '') + '</div></div>';
     }
@@ -411,9 +422,13 @@
     function matchesSearch(row) {
         const words = normalizeSearch(txQuery).split(/\s+/).filter(Boolean);
         if (!words.length) return true;
-        const fields = [row.merchant,row.product,row.note,row.account,row.fromAccount,row.toAccount,
-            row.kind,row.category,row.status,row.type,row.date,String(row.amount),
-            Number(row.amount).toFixed(2),money(row.amount)].map(value => String(value == null ? '' : value).toLocaleLowerCase());
+        const related = row.kind === '退款' && row.originalId
+            ? state.transactions.find(transaction => Number(transaction.id) === Number(row.originalId))
+            : null;
+        const fields = Object.values(row).filter(value => value != null && typeof value !== 'object')
+            .concat(related ? Object.values(related).filter(value => value != null && typeof value !== 'object') : [])
+            .concat([String(row.amount), Number(row.amount).toFixed(2), money(row.amount)])
+            .map(value => String(value).toLocaleLowerCase());
         return words.every(word => fields.some(value => value.includes(word)));
     }
     function matchesFilter(row) {

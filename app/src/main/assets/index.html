@@ -49,6 +49,7 @@ button{border:0;cursor:pointer}
 .action:first-child{background:#f3f4f6;color:#343941}
 .section-title{font-size:16px;font-weight:650;letter-spacing:.1px}
 .text-btn{font-size:12px;background:none;color:var(--accent);padding:8px}
+.cat-amount,.text-btn,.setting-row span{font-size:13px}
 .category-list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);padding:5px 14px}
 .category-list>.empty{padding:17px 12px;background:transparent;border-radius:12px}
 .home-account-head,.home-category-head{margin:20px 4px 10px}
@@ -65,12 +66,14 @@ button{border:0;cursor:pointer}
 .nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(600px,100%);padding:9px 10px max(13px,env(safe-area-inset-bottom));background:#fffffff0;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
 .nav button{background:none;color:#9aa19c;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .nav b{font-size:19px;font-weight:400}
+.nav b{font-size:20px}
 .nav button.active{color:var(--accent)}
 .nav .addnav b{width:36px;height:28px;border-radius:14px;background:var(--accent);color:#fff;font-size:20px}
 .subhead{display:flex;align-items:center;gap:12px;margin:5px 2px 18px}
 .subhead h1{font-size:23px;margin:0;font-weight:600}
 .filters,.period-tabs{display:flex;gap:7px;overflow:auto;padding-bottom:13px}
 .chip,.period-tabs button{white-space:nowrap;border-radius:99px;background:#fff;padding:8px 12px;font-size:11px;color:#68746e}
+.chip,.period-tabs button{font-size:12px}
 .chip.active,.period-tabs button.active{background:var(--accent);color:#fff}
 #transactions .subhead{justify-content:space-between;margin-bottom:12px}
 .tx-search{display:flex;align-items:center;gap:9px;padding:0 9px 0 15px;background:#fff;border:1px solid var(--line);border-radius:15px;margin-bottom:12px;color:var(--muted)}
@@ -104,6 +107,7 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .tx{background:var(--card);border-radius:var(--radius-card);padding:12px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
 .tx-name{font-size:13px;font-weight:600}
 .tx-detail,.tx-date{font-size:10px;color:var(--muted);margin-top:4px}
+.tx-extra{font-size:11px;color:#626b78;margin-top:5px;line-height:1.5}
 .tx-right{text-align:right}
 .tx-amount{font-weight:600;font-size:13px}
 .tx-amount.income{color:var(--accent)}
@@ -126,6 +130,7 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
 .sheet-head h2{font-size:19px;margin:0}
 .close{background:#f0f1f3;border-radius:50%;height:32px;width:32px}
+.close{font-size:22px;line-height:1}
 .quick-amount{display:flex;align-items:center;gap:15px;background:var(--paper);position:sticky;top:0;z-index:1;padding:4px 0 9px}
 .quick-amount .amount-input{flex:1;min-width:0;font-size:33px}
 .quick-amount .save-btn{width:auto;min-width:86px;margin:0}
