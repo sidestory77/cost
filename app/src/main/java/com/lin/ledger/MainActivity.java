@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -181,6 +182,29 @@ public final class MainActivity extends Activity {
                 startActivityForResult(intent, request);
             } catch (ActivityNotFoundException error) {
                 send("error", "无法打开系统文件选择器");
+            }
+        });
+    }
+
+    private void openBackgroundPicker() {
+        runOnUiThread(() -> {
+            if (webView == null || isFinishing()) return;
+            try {
+                Intent photos = Build.VERSION.SDK_INT >= 33
+                        ? new Intent(MediaStore.ACTION_PICK_IMAGES)
+                        : new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+                photos.setType("image/*");
+                if (photos.resolveActivity(getPackageManager()) == null) {
+                    Intent files = new Intent(Intent.ACTION_GET_CONTENT);
+                    files.setType("image/*");
+                    files.addCategory(Intent.CATEGORY_OPENABLE);
+                    files.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+                    startActivityForResult(files, PICK_BACKGROUND);
+                } else {
+                    startActivityForResult(photos, PICK_BACKGROUND);
+                }
+            } catch (ActivityNotFoundException error) {
+                send("error", "无法打开相册");
             }
         });
     }
@@ -387,7 +411,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void chooseImage() { openPicker(PICK_IMAGE, "image/*"); }
 
-        @JavascriptInterface public void chooseBackgroundImage() { openPicker(PICK_BACKGROUND, "image/*"); }
+        @JavascriptInterface public void chooseBackgroundImage() { openBackgroundPicker(); }
 
         @JavascriptInterface public boolean notifyBudget(String title, String body) {
             return showNotification(title, body);
