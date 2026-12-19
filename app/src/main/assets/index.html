@@ -65,14 +65,12 @@ button{border:0;cursor:pointer}
 .barline i{display:block;height:100%;background:#7b9bd0;border-radius:3px}
 .nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(600px,100%);padding:9px 10px max(13px,env(safe-area-inset-bottom));background:#fffffff0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
 .nav button{background:none;color:#9aa19c;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px}
-.nav b{font-size:19px;font-weight:400}
-.nav b{font-size:20px}
+.nav b{font-size:20px;font-weight:400}
 .nav button.active{color:var(--accent)}
 .subhead{display:flex;align-items:center;gap:12px;margin:5px 2px 18px}
 .subhead h1{font-size:23px;margin:0;font-weight:600}
 .filters,.period-tabs{display:flex;gap:7px;overflow:auto;padding-bottom:13px}
-.chip,.period-tabs button{white-space:nowrap;border-radius:99px;background:#fff;padding:8px 12px;font-size:11px;color:#68746e}
-.chip,.period-tabs button{font-size:12px}
+.chip,.period-tabs button{white-space:nowrap;border-radius:99px;background:#fff;padding:8px 12px;font-size:12px;color:#68746e}
 .chip.active,.period-tabs button.active{background:var(--accent);color:#fff}
 #transactions .subhead{justify-content:space-between;margin-bottom:12px}
 .tx-search{display:flex;align-items:center;gap:9px;padding:0 9px 0 15px;background:#fff;border:1px solid var(--line);border-radius:15px;margin-bottom:12px;color:var(--muted)}
@@ -128,8 +126,7 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .sheet{background:var(--paper);width:min(600px,100%);max-height:90vh;overflow:auto;border-radius:25px 25px 0 0;padding:19px 19px max(20px,env(safe-area-inset-bottom))}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
 .sheet-head h2{font-size:19px;margin:0}
-.close{background:#f0f1f3;border-radius:50%;height:32px;width:32px}
-.close{font-size:22px;line-height:1}
+.close{background:#f0f1f3;border-radius:50%;height:32px;width:32px;font-size:22px;line-height:1}
 .quick-amount{display:flex;align-items:center;gap:15px;background:var(--paper);position:sticky;top:0;z-index:1;padding:4px 0 9px}
 .quick-amount .amount-input{flex:1;min-width:0;font-size:33px}
 .quick-amount .save-btn{width:auto;min-width:86px;margin:0}
