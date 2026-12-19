@@ -35,7 +35,8 @@
         '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。': 'Your data stays on this device. You can add accounts, budgets, or import a bill later.',
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
-        '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection'
+        '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection',
+        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '选择风格': 'Choose style', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image'
     };
 
     const labels = {
@@ -111,6 +112,47 @@
         });
         el('languageValue').textContent = pick('中文', 'English');
     }
+    const appearanceNames = {simple: '简约蓝', cute: '可爱粉', editorial: '编辑部棕'};
+    function applyAppearance() {
+        const appearance = state.prefs.appearance || 'simple';
+        document.body.classList.remove('style-cute', 'style-editorial');
+        if (appearance === 'cute') document.body.classList.add('style-cute');
+        if (appearance === 'editorial') document.body.classList.add('style-editorial');
+        const token = state.prefs.backgroundImage || '';
+        if (token) {
+            document.documentElement.style.setProperty('--user-bg', "url('https://appassets.androidplatform.net/receipt/" + encodeURIComponent(token) + "')");
+            document.body.classList.add('has-user-background');
+        } else {
+            document.documentElement.style.removeProperty('--user-bg');
+            document.body.classList.remove('has-user-background');
+        }
+    }
+    window.openAppearance = function () {
+        const current = state.prefs.appearance || 'simple';
+        const options = Object.keys(appearanceNames).map(key => '<button class="appearance-option ' + (key === current ? 'active' : '') + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><span>' + trText(appearanceNames[key]) + '</span><b>' + (key === current ? '✓' : '') + '</b></button>').join('');
+        const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
+        show('<div class="sheet-head"><h2>' + trText('外观与背景') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+            '<p class="settings-note">' + trText('选择风格') + '</p><div class="appearance-options">' + options + '</div>' +
+            '<div class="appearance-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div><button class="secondary-btn" onclick="chooseBackground()">' + trText('导入背景图片') + '</button>' +
+            (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>');
+    };
+    window.setAppearance = function (key) {
+        if (!appearanceNames[key]) return;
+        state.prefs.appearance = key;
+        applyAppearance();
+        native('setPref', 'appearance', key);
+        openAppearance();
+        settings();
+    };
+    window.chooseBackground = function () { native('chooseBackgroundImage'); };
+    window.clearBackground = function () {
+        state.prefs.backgroundImage = '';
+        applyAppearance();
+        native('setPref', 'backgroundImage', '');
+        updateReceiptRetention();
+        openAppearance();
+        settings();
+    };
     window.today = function () {
         return state.today || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     }
@@ -168,8 +210,10 @@
         el('accountSettings').innerHTML = accountCards();
         el('settingsBudget').textContent = state.totalBudget ? money(state.totalBudget) + ' ›' : '›';
         el('errorCount').textContent = state.errors.length + ' ›';
+        el('appearanceValue').textContent = trText(appearanceNames[state.prefs.appearance || 'simple']) + ' ›';
     }
     function render() {
+        applyAppearance();
         updateLanguage();
         if (page === 'home') home();
         if (page === 'settings') settings();
@@ -329,6 +373,7 @@
     function updateReceiptRetention() {
         if (!window.Ledger || !Ledger.keepReceipts) return;
         const retained = state.transactions.concat(deleted, pendingDelete).filter(Boolean).map(item => item.receiptUri).filter(Boolean);
+        if (state.prefs.backgroundImage) retained.push(state.prefs.backgroundImage);
         if (el('receiptRef') && el('receiptRef').value) retained.push(el('receiptRef').value);
         native('keepReceipts', JSON.stringify(retained));
     }
@@ -978,6 +1023,12 @@
                     updateReceiptRetention();
                 }
                 imageTarget = null;
+                break;
+            case 'backgroundImage':
+                state.prefs.backgroundImage = value;
+                applyAppearance();
+                openAppearance();
+                settings();
                 break;
             case 'error':
                 if (bulkSubmitting) {

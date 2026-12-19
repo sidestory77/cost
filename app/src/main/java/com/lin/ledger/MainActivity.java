@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final int PICK_XLSX = 51;
     private static final int PICK_IMAGE = 52;
+    private static final int PICK_BACKGROUND = 53;
     private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
     private static final String APP_URL = "file:///android_asset/index.html";
@@ -386,6 +387,8 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void chooseImage() { openPicker(PICK_IMAGE, "image/*"); }
 
+        @JavascriptInterface public void chooseBackgroundImage() { openPicker(PICK_BACKGROUND, "image/*"); }
+
         @JavascriptInterface public boolean notifyBudget(String title, String body) {
             return showNotification(title, body);
         }
@@ -413,6 +416,13 @@ public final class MainActivity extends Activity {
                 pendingReceipt = receipts.importImage(uri);
                 send("image", pendingReceipt);
             }, "无法读取这张小票图片。");
+        } else if (requestCode == PICK_BACKGROUND) {
+            runTask(() -> {
+                String token = receipts.importImage(uri);
+                database.setPreference("backgroundImage", token);
+                send("backgroundImage", token);
+                sendSnapshot();
+            }, "无法读取这张背景图片。");
         }
     }
 
