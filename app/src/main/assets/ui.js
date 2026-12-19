@@ -678,7 +678,7 @@
         const bars = data.daily.map(day => {
             const index = Math.round((Date.parse(day.date) - begin) / 86400000);
             const center = (index + 0.5) * step;
-            return bar(center - width, day.expense, '#bd6d32') + bar(center, day.income, '#1f6b59');
+            return bar(center - width, day.expense, '#bd6d32') + bar(center, day.income, '#356ac3');
         }).join('');
         const legend = '<div class="legend"><span>' + pick('净支出', 'Net spending') + '</span>' +
             (reportDrillCategory ? '' : '<span>' + trText('收入') + '</span>') + '</div>';
