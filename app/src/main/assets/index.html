@@ -10,34 +10,48 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'DM Sans',
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer}
 .app{max-width:600px;margin:auto;min-height:100vh;padding-bottom:100px}
-.top{padding:18px 22px;display:flex;align-items:center;justify-content:space-between}
-.brand{font-size:16px;font-weight:700}
-.brand small{display:block;color:var(--muted);font-size:12px;letter-spacing:1.8px}
-.icon-btn{width:40px;height:40px;border-radius:50%;background:#fff;color:var(--green);font-size:17px}
+.top{padding:15px 20px 13px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:.2px}
+.brand-mark{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:#e3ece3;color:#235b49;position:relative}
+.brand-mark:before{content:'';width:15px;height:12px;border:1.5px solid #235b49;border-radius:3px}
+.brand-mark:after{content:'';position:absolute;left:15px;top:10px;height:12px;border-left:1.5px solid #235b49}
+.brand small{display:none}
+.icon-btn{width:38px;height:38px;border-radius:13px;background:#eeefe8;color:#435c4d;font-size:16px}
 .screen{display:none;padding:8px 18px 30px}
 .screen.active{display:block}
+.home-visual{height:154px;position:relative;overflow:hidden;border-radius:18px;background:#eae4d5 url('home-editorial.png') center 100%/cover no-repeat;margin:0 0 14px;box-shadow:0 8px 22px #24382e12}
+.home-visual:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#f8f6efc9 0%,#f8f6ef88 42%,#f8f6ef00 78%),linear-gradient(0deg,#263c2e0c,transparent 35%);pointer-events:none}
+.home-visual .monthbar{position:absolute;z-index:1;left:18px;top:16px;display:block;margin:0}
+.home-visual .eyebrow{color:#586958;font-size:10px;letter-spacing:1.4px}
+.home-visual .month-label{font-size:25px;line-height:1.2;margin-top:7px;color:#203b2d;letter-spacing:-.5px}
 .monthbar,.section-head{display:flex;align-items:center;justify-content:space-between;margin:6px 4px 14px}
 .eyebrow{font-size:10px;color:var(--muted);letter-spacing:1.5px}
 .month-label{font-size:22px;font-weight:600}
-.hero{padding:22px;background:var(--green);border-radius:27px;color:#fff;box-shadow:0 14px 28px #1c54431d}
+.hero{padding:16px 18px 13px;background:#fff;border:1px solid #e9ebe4;border-radius:18px;color:var(--ink);box-shadow:0 8px 22px #263b2d08}
 .hero-head{display:flex;align-items:flex-start;flex-wrap:wrap;justify-content:space-between}
-.hero-title{font-size:13px;color:#d8ebe4}
-.hero-net{font-size:35px;font-weight:600;margin:5px 0 18px}
-.balance{font-size:11px;padding:5px 9px;border-radius:99px;background:#ffffff19}
+.hero-title{font-size:12px;color:var(--muted)}
+.hero-net{font-size:32px;font-weight:650;margin:2px 0 10px;letter-spacing:-.7px;color:#1d523f;font-variant-numeric:tabular-nums}
+.balance{font-size:10px;padding:5px 8px;border-radius:8px;background:#f2f3ed;color:#65736a}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.stat{padding-top:10px;border-top:1px solid #ffffff33}
-.stat span{font-size:11px;color:#d5e5de}
-.stat b{display:block;font-size:19px;margin-top:4px}
-.budgetline{margin-top:18px;padding-top:13px;border-top:1px solid #ffffff25}
-.budget-head{display:flex;justify-content:space-between;font-size:11px}
-.progress{height:5px;background:#ffffff36;border-radius:9px;margin-top:8px}
-.progress i{height:100%;display:block;background:#f0d27b;border-radius:9px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0 22px}
-.action{height:55px;border-radius:17px;background:var(--mint);color:var(--green);font-weight:600}
-.action:first-child{background:#fff}
-.section-title{font-size:17px;font-weight:600}
+.stat{padding:8px 0 2px;border-top:1px solid #e9ebe4}
+.stat span{font-size:11px;color:var(--muted)}
+.stat b{display:block;font-size:18px;margin-top:3px;font-variant-numeric:tabular-nums}
+.stat:first-child b{color:#2c6d55}
+.stat:last-child b{color:#b26e53}
+.budgetline{margin-top:10px;padding-top:9px;border-top:1px solid #e9ebe4}
+.budget-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#68746c}
+.progress{height:4px;background:#e9eee8;border-radius:9px;margin-top:8px;overflow:hidden}
+.progress i{height:100%;display:block;background:#789a72;border-radius:9px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:11px 0 18px}
+.action{height:47px;border-radius:13px;background:#e6eee6;color:#255842;font-weight:600;box-shadow:none}
+.action:first-child{background:#253f33;color:#fff}
+.section-title{font-size:16px;font-weight:650;letter-spacing:.1px}
 .text-btn{font-size:12px;background:none;color:var(--green);padding:8px}
-.category-list{background:#fff;border-radius:21px;padding:5px 15px}
+.category-list{background:#fff;border:1px solid #eceee8;border-radius:17px;padding:5px 14px}
+.category-list>.empty{padding:17px 12px;background:transparent;border-radius:12px}
+.home-account-head,.home-category-head{margin:20px 4px 10px}
+#homeAccounts .account-card{border:1px solid #eceee8}
+#categoryBudgetsHome{margin-bottom:16px}
 .category-row{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .category-row:last-child{border:0}
 .cat-icon,.tx-icon{width:36px;height:36px;background:#f2f4ef;border-radius:13px;display:grid;place-items:center}
@@ -56,8 +70,34 @@ button{border:0;cursor:pointer}
 .filters,.period-tabs{display:flex;gap:7px;overflow:auto;padding-bottom:13px}
 .chip,.period-tabs button{white-space:nowrap;border-radius:99px;background:#fff;padding:8px 12px;font-size:11px;color:#68746e}
 .chip.active,.period-tabs button.active{background:var(--green);color:#fff}
-.toolbar{display:flex;gap:8px;margin-bottom:12px}
-.toolbar button{flex:1;background:#eaf0eb;color:var(--green);border-radius:12px;padding:9px;font-size:11px}
+#transactions .subhead{justify-content:space-between;margin-bottom:12px}
+.tx-search{display:flex;align-items:center;gap:9px;padding:0 9px 0 15px;background:#fff;border:1px solid var(--line);border-radius:15px;margin-bottom:12px;color:var(--muted)}
+.tx-search:focus-within{border-color:var(--green)}
+.search-icon{position:relative;width:14px;height:14px;border:1.7px solid currentColor;border-radius:50%;margin:0 3px 3px 0}
+.search-icon:after{content:'';position:absolute;width:7px;height:1.7px;background:currentColor;transform:rotate(45deg);right:-5px;bottom:-2px}
+#txSearch{flex:1;min-width:0;height:44px;padding:0;background:none;border:0;outline:0;color:var(--ink);font-size:14px}
+#txSearch::-webkit-search-cancel-button{display:none}
+#clearSearch{color:var(--muted);background:none;font-size:20px;width:34px;height:40px}
+#filters{padding-bottom:4px;scrollbar-width:none}
+#filters::-webkit-scrollbar{display:none}
+.batch-panel{position:sticky;top:0;z-index:2;padding:8px 0 10px;background:var(--paper)}
+.batch-summary{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#selectHint{flex:1;margin-left:3px;color:#55645d;font-size:13px;font-variant-numeric:tabular-nums}
+.batch-summary button,.toolbar button{border-radius:11px;padding:10px;font-size:13px;min-height:40px;color:var(--green);background:none}
+.toolbar:not([hidden]){display:grid;grid-template-columns:1.25fr 1fr 1fr .8fr;gap:6px;padding:5px 0 2px}
+.toolbar button{background:var(--mint);padding:8px 4px}
+.toolbar button:disabled{opacity:.45;cursor:not-allowed}
+#beginBulk,#changeKind{background:var(--green);color:#fff;font-weight:600}
+#deleteSelected{color:var(--red);background:#f9e8e1}
+#transactionList.choosing .tx-icon{border:1.5px solid #bac9c2;background:transparent;border-radius:50%;width:26px;height:26px;margin:auto;font-size:0}
+#transactionList.choosing .selected .tx-icon{font-size:16px;background:var(--green);border-color:var(--green);color:white}
+.tx-match{font-size:12px;color:var(--green);margin-top:4px;overflow-wrap:anywhere}
+.tx-unselectable{opacity:.65}
+.bulk-summary{padding:14px;background:var(--mint);border-radius:14px;font-size:14px;color:var(--green);overflow-wrap:anywhere}
+.bulk-summary b{display:block;font-size:16px;margin-bottom:3px}
+#bulkHelp{font-size:13px;color:#55645d}
+body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(--green)}
+@media(max-width:380px){.batch-summary{gap:3px}.batch-summary button,.toolbar button{font-size:11px;padding-left:6px;padding-right:6px}#selectHint{font-size:12px}}
 .transactions{display:grid;gap:8px}
 .tx{background:#fff;border-radius:17px;padding:12px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
 .tx-name{font-size:13px;font-weight:600}
@@ -115,9 +155,6 @@ button:disabled{opacity:.6}
 .nav button{min-height:44px}
 .hero-net,.metric b,.stat b,.cat-name,.tx-name,.tx-detail,.account-card span,.tx-amount{overflow-wrap:anywhere}
 .nav .addnav b{height:26px;line-height:24px}
-.toolbar{position:sticky;top:0;z-index:2;flex-wrap:wrap;background:var(--paper);padding:6px 0}
-.toolbar button{flex:auto;font-size:12px}
-.toolbar button:nth-child(4){color:var(--red);background:#f9e8e1}
 .tx,.field,.metric,.stat,.field-grid>*,.category-row>*{min-width:0}
 .tx{padding:11px 10px}
 .tx.selected{box-shadow:inset 0 0 0 2px var(--green);background:var(--mint)}
@@ -144,10 +181,10 @@ button.category-row{background:none}
 </style>
 </head>
 <body><div class="app">
-<header class="top"><div class="brand"><small>PERSONAL LEDGER</small><span data-key="拾账">拾账</span></div><button class="icon-btn" aria-label="设置" onclick="navigate('settings')">⚙</button>
+<header class="top"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><span data-key="拾账">拾账</span></div><button class="icon-btn" aria-label="设置" onclick="navigate('settings')">⚙</button>
 </header>
 <main>
-<section class="screen active" id="home"><div class="monthbar"><div><div class="eyebrow">本月概览</div><div class="month-label" id="homeMonth"></div></div><button class="icon-btn" onclick="navigate('reports')">↗</button></div>
+<section class="screen active" id="home"><div class="home-visual" role="img" aria-label="清晨的账本与钢笔，阳光照进窗边"><div class="monthbar"><div><div class="eyebrow">本月概览</div><div class="month-label" id="homeMonth"></div></div></div></div>
 <div class="hero">
 <div class="hero-head"><div>
 <div class="hero-title" data-key="net">本月结余</div>
@@ -157,10 +194,33 @@ button.category-row{background:none}
 <div class="stat"><span data-key="expense">支出</span><b id="expenseAmount">¥0.00</b></div></div><div class="budgetline"><div class="budget-head"><span data-key="budgetUse">月预算使用</span><span id="budgetCaption">未设置预算</span></div><div class="progress"><i id="budgetProgress"></i></div></div></div>
 <div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button></div>
 <div class="section-head"><div class="section-title" data-key="categories">分类消费</div><button class="text-btn" onclick="navigate('reports')">查看报表 ↗</button></div><div class="category-list" id="categoryRanking"></div>
-<div class="section-head" style="margin-top:20px"><div class="section-title" data-key="accounts">账户</div><button class="text-btn" onclick="navigate('settings')">管理</button></div><div id="homeAccounts"></div>
-<div class="section-head" style="margin-top:18px"><div class="section-title">分类预算</div></div><div class="category-list" id="categoryBudgetsHome"></div>
+<div class="section-head home-account-head"><div class="section-title" data-key="accounts">账户</div><button class="text-btn" onclick="navigate('settings')">管理</button></div><div id="homeAccounts"></div>
+<div class="section-head home-category-head"><div class="section-title">分类预算</div></div><div class="category-list" id="categoryBudgetsHome"></div>
 </section>
-<section class="screen" id="transactions"><div class="subhead"><h1 data-key="transactions">交易记录</h1><button class="text-btn" onclick="openImport()">导入</button></div><div class="filters" id="filters"></div><p class="settings-note" id="selectHint"></p><div class="toolbar" id="bulkToolbar" style="display:none"><button onclick="bulkAccount()">批量指定账户</button><button onclick="bulkCategory()">批量指定分类</button><button onclick="bulkKind()">批量修改类型</button><button onclick="bulkDelete()">删除选中</button><button onclick="cancelSelection()">取消选择</button></div><div class="transactions" id="transactionList"></div>
+<section class="screen" id="transactions">
+    <div class="subhead"><h1 data-key="transactions">交易记录</h1><button class="text-btn" onclick="openImport()">导入</button></div>
+    <div class="tx-search" role="search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input type="search" id="txSearch" autocomplete="off" enterkeyhint="search" aria-label="搜索交易" aria-controls="transactionList">
+        <button id="clearSearch" aria-label="清空搜索" onclick="clearSearch()" hidden>×</button>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="batch-panel">
+        <div class="batch-summary">
+            <span id="selectHint" role="status"></span>
+            <button id="selectResults" onclick="selectResults()"></button>
+            <button id="beginBulk" onclick="beginBulk()" data-key="批量修改类型">批量修改类型</button>
+            <button id="cancelBulk" onclick="cancelSelection()" data-key="取消" hidden>取消</button>
+        </div>
+        <div class="toolbar" id="bulkToolbar" hidden>
+            <button id="changeKind" data-key="改类型" onclick="bulkKind()">改类型</button>
+            <button onclick="bulkCategory()">改分类</button>
+            <button onclick="bulkAccount()">改账户</button>
+            <button id="deleteSelected" onclick="bulkDelete()">删除</button>
+        </div>
+    </div>
+    <div class="transactions" id="transactionList"></div>
+    <button class="secondary-btn" id="moreTransactions" onclick="showMoreTransactions()" hidden></button>
 </section>
 <section class="screen" id="reports"><div class="subhead"><button class="icon-btn" onclick="navigate('home')">‹</button><h1 data-key="reports">收支报表</h1></div><div class="period-tabs" id="periodTabs"></div><div id="customRange" style="display:none"><input id="fromDate" type="date"><input id="toDate" type="date"><button class="chip" onclick="loadReport()">应用</button></div><div style="display:flex;justify-content:space-between;margin:8px"><button class="chip" onclick="shiftReport(-1)">‹</button><span id="reportRange"></span><button class="chip" onclick="shiftReport(1)">›</button></div><div class="metric-grid" id="reportMetrics"></div>
 <div class="chart-card"><h3 data-key="收支趋势">收支趋势</h3><div id="trendChart"></div></div>

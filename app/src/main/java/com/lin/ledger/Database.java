@@ -741,28 +741,41 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     public void batchUpdate(JSONArray ids, String field, String value) {
-        if (!Arrays.asList("account", "category", "kind").contains(field)) return;
-        if (field.equals("kind") && !Arrays.asList("支出", "收入", "收入待确认", "退款", "资金往来").contains(value)) {
-            throw new IllegalArgumentException("Unsupported transaction type");
+        batchUpdate(ids, field, value, new JSONObject());
+    }
+
+    public void batchUpdate(JSONArray ids, String field, String value, JSONObject options) {
+        if (ids.length() == 0 || !Arrays.asList("account", "category", "kind").contains(field) || value.trim().isEmpty()) {
+            throw new IllegalArgumentException("无法批量修改交易");
         }
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
+            Set<Long> seen = new HashSet<>();
             for (int index = 0; index < ids.length(); index++) {
                 long id = ids.optLong(index);
+                if (id <= 0 || !seen.add(id)) throw new IllegalArgumentException("请重新选择交易");
                 String[] args = {String.valueOf(id)};
                 JSONObject row = transactions(db, "WHERE t.id=?", args).optJSONObject(0);
-                if (row == null) continue;
+                if (row == null) throw new IllegalArgumentException("请重新选择交易");
                 String oldKind = row.optString("kind");
-                if (!field.equals("kind") && oldKind.equals("账户转账")) continue;
-                if (field.equals("kind") && !oldKind.equals(value)) {
-                    row.put("originalId", 0);
-                    if (row.optString("direction").isEmpty()) row.put("direction", oldKind.equals("支出") ? "支出" : "收入");
+                if (field.equals("kind")) {
+                    if (!Arrays.asList("支出", "收入", "收入待确认", "退款", "资金往来", "账户转账").contains(value)) {
+                        throw new IllegalArgumentException("无法批量修改交易");
+                    }
+                    changeBatchKind(row, value, options);
+                    validateRefund(db, row, id);
+                } else {
+                    if (oldKind.equals("账户转账")) throw new IllegalArgumentException("请单独编辑账户转账");
+                    if (field.equals("category") && (oldKind.equals("资金往来") || row.optLong("originalId") > 0)) {
+                        throw new IllegalArgumentException("请取消勾选资金往来和已关联的退款");
+                    }
+                    row.put(field, value);
                 }
-                row.put(field, value);
-                if (field.equals("kind")) validateRefund(db, row, id);
                 ContentValues values = transactionValues(db, row);
-                db.update("transactions", values, "id=?", args);
+                if (db.update("transactions", values, "id=?", args) != 1) {
+                    throw new IllegalArgumentException("请重新选择交易");
+                }
                 if (field.equals("category") && oldKind.equals("支出")) {
                     learnRule(db, row.optString("merchant"), row.optString("product"), value);
                 }
@@ -774,6 +787,29 @@ public final class Database extends SQLiteOpenHelper {
         } finally {
             db.endTransaction();
         }
+    }
+
+    private void changeBatchKind(JSONObject row, String kind, JSONObject options) throws JSONException {
+        if (row.optLong("originalId") > 0 && !kind.equals("退款")) {
+            throw new IllegalArgumentException("请先检查已关联的退款");
+        }
+        row.put("kind", kind);
+        if (kind.equals("账户转账")) {
+            row.put("fromAccount", options.optString("fromAccount"));
+            row.put("toAccount", options.optString("toAccount"));
+        } else if (kind.equals("资金往来")) {
+            String direction = options.optString("direction", row.optString("direction"));
+            if (!Arrays.asList("支出", "收入", "中性").contains(direction)) {
+                throw new IllegalArgumentException("请选择资金方向");
+            }
+            row.put("direction", direction);
+        } else if (kind.equals("收入") || kind.equals("收入待确认")) {
+            row.put("direction", "收入");
+        } else if (kind.equals("支出")) {
+            row.put("direction", "支出");
+        }
+        if (!kind.equals("退款")) row.put("originalId", 0);
+        if (!validRow(row)) throw new IllegalArgumentException("请检查金额、日期和账户");
     }
 
     public void deleteTransaction(long id) {

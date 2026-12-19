@@ -242,6 +242,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void deleteTransactions(String ids) {
             runTask(() -> {
                 database.deleteTransactions(new JSONArray(ids));
+                send("batchDeleted", "");
                 sendSnapshot();
             }, "删除失败");
         }
@@ -290,7 +291,7 @@ public final class MainActivity extends Activity {
             runTask(() -> {
                 database.addCategory(name, parent);
                 sendSnapshot();
-            });
+            }, "无法批量修改交易");
         }
 
         @JavascriptInterface public void adjust(long id, String field, String value) {
@@ -309,6 +310,23 @@ public final class MainActivity extends Activity {
                 database.batchUpdate(new JSONArray(ids), field, value);
                 sendSnapshot();
             }, "无法批量修改交易");
+        }
+
+        @JavascriptInterface public void saveBatch(String raw) {
+            runTask(() -> {
+                try {
+                    JSONObject edit = new JSONObject(raw);
+                    database.batchUpdate(edit.getJSONArray("ids"), edit.getString("field"), edit.getString("value"), edit);
+                } catch (IllegalArgumentException invalid) {
+                    send("batchFailed", invalid.getMessage());
+                    return;
+                } catch (Exception failure) {
+                    send("batchFailed", "无法批量修改交易");
+                    return;
+                }
+                send("batchSaved", "");
+                sendSnapshot();
+            });
         }
 
         @JavascriptInterface public void report(String from, String to, String category) {

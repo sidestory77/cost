@@ -9,6 +9,22 @@
         '导入预览': 'Import preview', '新增': 'New', '重复': 'Duplicates', '失败跳过': 'Skipped', '待确认': 'Review', '异常行': 'Errors',
         '确认导入': 'Import', '日期': 'Date', '金额': 'Amount', '分类': 'Category', '交易类型': 'Type', '交易对方': 'Merchant',
         '商品': 'Item', '备注': 'Note', '请选择': 'Choose', '收入': 'Income', '支出': 'Expense', '退款': 'Refund',
+        '批量修改': 'Bulk edit', '批量修改类型': 'Change transaction type',
+        '改类型': 'Type', '改分类': 'Category', '改账户': 'Account', '删除': 'Delete',
+        '搜索交易': 'Search transactions', '清空搜索': 'Clear search', '搜索交易对方、商品、备注、分类、账户或金额': 'Search merchant, item, note, category, account or amount',
+        '全选匹配项': 'Select all matches', '取消全选': 'Deselect all', '没有符合条件的交易': 'No matching transactions',
+        '显示更多': 'Show more', '转出账户': 'From account', '转入账户': 'To account', '资金方向': 'Direction',
+        '中性': 'Neutral', '确认修改': 'Confirm changes', '检查批量修改': 'Review bulk edit', '返回修改': 'Back',
+        '批量修改已保存': 'Bulk changes saved', '请选择资金方向': 'Choose a direction', '请重新选择交易': 'Select the transactions again',
+        '请单独编辑账户转账': 'Edit transfers separately', '请取消选择账户转账': 'Deselect account transfers',
+        '请取消选择资金往来': 'Deselect cash flows', '笔已关联退款需单独编辑': 'Linked refunds need individual editing',
+        '退款必须关联原消费，保存后请逐笔完成关联。已关联退款不能批量选择。': 'Refunds need an original purchase. Link each one after saving. Linked refunds cannot be selected.',
+        '转出和转入账户必须不同。': 'Choose two different accounts.', '确认收入后再改为普通收入。': 'Confirm the income before marking it as regular income.',
+        '请选择两个不同账户': 'Choose two different accounts', '请先添加账户或分类': 'Add an account or category first',
+        '已选择': 'Selected', '匹配笔数': 'matches', '笔': 'transactions', '总金额': 'Total amount', '类型变为': 'New type',
+        '交易类型变为': 'New transaction type', '分类修改为': 'Set category to', '账户修改为': 'Set account to',
+        '账户转账可改类型或删除，改分类和账户前请取消勾选。': 'Transfers can change type or be deleted. Deselect them before changing category or account.',
+        '批量修改': 'Bulk edit', '删除': 'Delete', '改类型': 'Type', '改分类': 'Category', '改账户': 'Account',
         '收入待确认': 'Income to review', '资金往来': 'Cash flow', '账户转账': 'Account transfer', '导入错误': 'Import errors',
         '只清空交易': 'Clear transactions', '恢复初始设置': 'Reset app', '账户待确认': 'Account to confirm', '待完善': 'Incomplete',
         '全部': 'All', '交通': 'Transport', '餐饮': 'Food', '购物': 'Shopping', '校园/学习': 'Study', '居住/通讯': 'Home & bills',
@@ -29,7 +45,7 @@
     };
     Object.assign(translations, {
         '本月概览': 'MONTHLY OVERVIEW', '分类管理': 'Manage categories', '＋ 添加账户': '＋ Add account', '应用': 'Apply',
-        '批量指定分类': 'Set category', '批量修改类型': 'Change type', '取消选择': 'Deselect', '交易记录': 'Transactions',
+        '批量指定分类': 'Set category', '取消选择': 'Deselect', '交易记录': 'Transactions',
         '收支报表': 'Reports', '所有记账数据仅保存在本机，不使用网络服务或遥测。': 'Your ledger stays on this device. No network access or telemetry.',
         '撤销失败': 'Could not undo deletion', '账户金额无效或名称为空': 'Check the account name and amount',
         '请核对原消费日期和剩余可退金额': 'Check the purchase date and remaining refundable amount',
@@ -45,6 +61,7 @@
     let page = 'home', filter = '全部', period = 'month', periodOffset = 0, reportDrillCategory = '';
     let pendingDelete = null, restoring = false, importing = false, imageTarget = null, toastTimer;
     let currentReport = '';
+    let txQuery = '', choosing = false, visibleTransactions = 100, pendingBulk = null, bulkSubmitting = false, bulkField = '', searchComposing = false;
     const el = id => document.getElementById(id);
     const currentLanguage = () => state.prefs.language === 'en';
     const pick = (zh, en) => currentLanguage() ? en : zh;
@@ -325,76 +342,240 @@
         const label = row.kind === '支出' ? trText(row.category || row.kind) : trText(row.kind);
         const title = row.merchant || row.product || trText(row.type || row.kind);
         const icon = selected ? '✓' : icons[row.category] || '◈';
-        const action = selectable && selection.size ? 'toggleSelect(' + row.id + ')' : 'editRow(' + row.id + ')';
-        return '<div class="tx' + (selected ? ' selected' : '') + '" onclick="' + action + '">' +
-            (selectable ? '<button class="tx-icon" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected +
-            '" onclick="event.stopPropagation();toggleSelect(' + row.id + ')">' + icon + '</button>' : '<div class="tx-icon">' + icon + '</div>') +
+        const action = selectable && choosing ? 'toggleSelect(' + row.id + ')' : 'editRow(' + row.id + ')';
+        const selectableRow = selectable && isBulkEligible(row);
+        const rowClass = 'tx' + (selected ? ' selected' : '') + (!selectableRow && choosing ? ' tx-unselectable' : '');
+        return '<div class="' + rowClass + '" onclick="' + action + '">' +
+            (selectable ? '<button class="tx-icon" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected + '" ' +
+            (selectableRow ? 'onclick="event.stopPropagation();toggleSelect(' + row.id + ')"' : 'disabled title="' + trText('笔已关联退款需单独编辑') + '"') + '>' + icon + '</button>' : '<div class="tx-icon">' + icon + '</div>') +
             '<div class="tx-info"><div class="tx-name">' + esc(title) + '</div><div class="tx-detail">' + esc(label + ' · ' + account) + '</div>' +
             '<div class="tx-date">' + esc(row.date.replace('T', ' ').slice(0, 16)) + (row.receiptUri ? ' · ' + pick('有小票', 'Receipt') : '') + '</div></div>' +
             '<div class="tx-right"><div class="tx-amount' + (incoming ? ' income' : '') + '">' + (incoming ? '+' : outgoing ? '−' : '') + money(row.amount) + '</div>' +
             (badge ? '<span class="tx-badge">' + esc(trText(badge)) + '</span>' : '') + '</div></div>';
     }
     window.editRow = id => native('editTransaction', id);
-    window.toggleSelect = function (id) {
-        if (selection.has(id)) selection.delete(id);
-        else selection.add(id);
+    function sheetHeader(title) {
+        return '<div class="sheet-head"><h2>' + esc(title) + '</h2><button class="close" onclick="closeModal()" aria-label="' + pick('关闭', 'Close') + '">×</button></div>';
+    }
+    function bulkSearchRows() { return state.transactions.filter(matchesTransaction); }
+    function bulkSelectedRows() {
+        return Array.from(selection).map(id => state.transactions.find(row => row.id === id)).filter(Boolean);
+    }
+    function isBulkEligible(row) { return !(row.kind === '退款' && Number(row.originalId) > 0); }
+    function normalizeSearch(value) { return String(value || '').trim().toLocaleLowerCase(); }
+    function matchesSearch(row) {
+        const words = normalizeSearch(txQuery).split(/\s+/).filter(Boolean);
+        if (!words.length) return true;
+        const fields = [row.merchant,row.product,row.note,row.account,row.fromAccount,row.toAccount,
+            row.kind,row.category,row.status,row.type,row.date,String(row.amount),
+            Number(row.amount).toFixed(2),money(row.amount)].map(value => String(value == null ? '' : value).toLocaleLowerCase());
+        return words.every(word => fields.some(value => value.includes(word)));
+    }
+    function matchesFilter(row) {
+        if (filter === '全部') return true;
+        if (filter === '待确认') return ['待确认','账户待确认'].includes(row.status);
+        if (filter === '待完善') return !row.complete || row.status === '待完善';
+        if (filter === '账户待确认') return row.status === filter;
+        return row.kind === filter;
+    }
+    function matchesTransaction(row) { return matchesFilter(row) && matchesSearch(row); }
+    function renderTransactions() {
+        const filters = ['全部','待确认','账户待确认','待完善','支出','收入','收入待确认','退款','资金往来','账户转账'];
+        el('filters').innerHTML = filters.map(name => '<button class="chip ' + (filter === name ? 'active' : '') +
+            '" data-filter="' + esc(name) + '" onclick="setFilter(this.dataset.filter)">' + trText(name) + '</button>').join('');
+        if (el('txSearch').value !== txQuery) el('txSearch').value = txQuery;
+        el('txSearch').placeholder = trText('搜索交易对方、商品、备注、分类、账户或金额');
+        el('txSearch').setAttribute('aria-label', trText('搜索交易'));
+        el('clearSearch').setAttribute('aria-label', trText('清空搜索'));
+        el('clearSearch').hidden = !txQuery;
+        const rows = bulkSearchRows();
+        const eligible = rows.filter(isBulkEligible);
+        const rowIds = new Set(eligible.map(row => row.id));
+        for (const id of selection) if (!rowIds.has(id)) selection.delete(id);
+        el('transactionList').classList.toggle('choosing', choosing);
+        const display = rows.slice(0, visibleTransactions);
+        el('transactionList').innerHTML = display.map(row => txCard(row, choosing)).join('') ||
+            '<div class="empty">' + trText(txQuery || filter !== '全部' ? '没有符合条件的交易' : '没有交易记录') + '</div>';
+        el('moreTransactions').hidden = rows.length <= display.length;
+        el('moreTransactions').textContent = trText('显示更多') + ' · ' + (rows.length - display.length);
+        el('bulkToolbar').hidden = !choosing;
+        const selectedRows = bulkSelectedRows();
+        const hasTransfer = selectedRows.some(row => row.kind === '账户转账');
+        const hasCashFlow = selectedRows.some(row => row.kind === '资金往来');
+        el('bulkToolbar').querySelector('button:nth-child(2)').disabled = hasTransfer || hasCashFlow;
+        el('bulkToolbar').querySelector('button:nth-child(3)').disabled = hasTransfer;
+        el('beginBulk').hidden = choosing;
+        el('cancelBulk').hidden = !choosing;
+        el('selectResults').hidden = !choosing || !eligible.length;
+        el('selectResults').textContent = eligible.length && eligible.every(row => selection.has(row.id))
+            ? trText('取消全选') : trText('全选匹配项') + ' · ' + eligible.length;
+        const linkedRefunds = rows.length - eligible.length;
+        el('selectHint').textContent = selection.size
+            ? trText('已选择') + ' ' + selection.size + ' / ' + rows.length + ' ' + trText('笔') +
+                (linkedRefunds ? ' · ' + linkedRefunds + ' ' + trText('笔已关联退款需单独编辑') : '') +
+                (hasTransfer ? ' · ' + trText('账户转账可改类型或删除，改分类和账户前请取消勾选。') : '')
+            : rows.length + ' ' + trText('匹配笔数') +
+                (linkedRefunds ? ' · ' + linkedRefunds + ' ' + trText('笔已关联退款需单独编辑') : '') +
+                (hasTransfer ? ' · ' + trText('账户转账可改类型或删除，改分类和账户前请取消勾选。') : '');
+    }
+    window.setFilter = function (value) {
+        filter = value;
+        selection.clear();
+        visibleTransactions = 100;
         renderTransactions();
     };
-    window.cancelSelection = function () {
+    window.beginBulk = function () {
+        if (!bulkSearchRows().some(isBulkEligible)) return toast(trText('没有可操作的交易'), true);
+        choosing = true;
         selection.clear();
         renderTransactions();
     };
-    window.setFilter = function (value) {
-        filter = value;
-        cancelSelection();
+    window.cancelSelection = function () {
+        if (bulkSubmitting) return;
+        choosing = false;
+        selection.clear();
+        pendingBulk = null;
+        renderTransactions();
     };
-    function renderTransactions() {
-        const filters = ['全部', '待确认', '账户待确认', '待完善', '支出', '收入', '收入待确认', '退款', '资金往来', '账户转账'];
-        el('filters').innerHTML = filters.map(name => '<button class="chip ' + (filter === name ? 'active' : '') +
-            '" data-filter="' + name + '" onclick="setFilter(this.dataset.filter)">' + trText(name) + '</button>').join('');
-        const rows = state.transactions.filter(row => {
-            if (filter === '待确认') return ['账户待确认', '待确认'].includes(row.status);
-            if (filter === '待完善') return !row.complete || row.status === '待完善';
-            if (filter === '账户待确认') return row.status === filter;
-            return filter === '全部' || row.kind === filter;
-        });
-        el('transactionList').innerHTML = rows.map(row => txCard(row, true)).join('') || '<div class="empty">' + trText('没有交易记录') + '</div>';
-        el('bulkToolbar').style.display = selection.size ? 'flex' : 'none';
-        el('selectHint').textContent = selection.size ? pick('已选 ', 'Selected ') + selection.size :
-            rows.length ? pick('点交易查看详情，点左侧图标多选', 'Tap a row to edit or its icon to select') : '';
-    }
-    window.bulkDelete = function () {
-        if (!selection.size) return;
-        if (!confirm(pick('确定永久删除选中的 ' + selection.size + ' 笔交易？批量删除无法撤销。', 'Permanently delete ' + selection.size + ' transactions? This cannot be undone.'))) return;
-        native('deleteTransactions', JSON.stringify(Array.from(selection)));
-        cancelSelection();
+    window.toggleSelect = function (id) {
+        const row = state.transactions.find(item => item.id === Number(id));
+        if (!row || !isBulkEligible(row)) return toast(trText('笔已关联退款需单独编辑'), true);
+        choosing = true;
+        if (selection.has(row.id)) selection.delete(row.id);
+        else selection.add(row.id);
+        renderTransactions();
     };
-    function sheetHeader(title) {
-        return '<div class="sheet-head"><h2>' + esc(title) + '</h2><button class="close" onclick="closeModal()">×</button></div>';
-    }
-    function bulkForm(field, title, values) {
-        if (!selection.size) return;
-        if (field !== 'kind' && state.transactions.some(row => selection.has(row.id) && row.kind === '账户转账')) {
-            return toast(pick('请单独编辑账户转账的转入和转出账户', 'Edit transfer accounts individually'), true);
+    window.selectResults = function () {
+        const rows = bulkSearchRows().filter(isBulkEligible);
+        if (!rows.length) return toast(trText('没有可操作的交易'), true);
+        const allSelected = rows.every(row => selection.has(row.id));
+        if (allSelected) rows.forEach(row => selection.delete(row.id));
+        else rows.forEach(row => selection.add(row.id));
+        renderTransactions();
+    };
+    window.searchTransactions = function (value) {
+        const query = normalizeSearch(value);
+        if (query !== normalizeSearch(txQuery)) {
+            selection.clear();
+            visibleTransactions = 100;
         }
-        if (!values.length) return toast(pick('请先添加账户', 'Add an account first'), true);
-        const options = values.map(value => '<option value="' + esc(value) + '">' + esc(field === 'account' ? value : trText(value)) + '</option>').join('');
-        show(sheetHeader(trText(title)) + '<div class="field"><select id="bulkValue">' + options + '</select></div>' +
-            '<button class="save-btn" data-field="' + field + '" onclick="applyBulk(this.dataset.field)">' + trText('保存') + '</button>');
+        txQuery = value;
+        renderTransactions();
+    };
+    window.clearSearch = function () {
+        selection.clear();
+        txQuery = '';
+        visibleTransactions = 100;
+        el('txSearch').value = '';
+        renderTransactions();
+        el('txSearch').focus();
+    };
+    window.showMoreTransactions = function () {
+        visibleTransactions += 100;
+        renderTransactions();
+    };
+    function beginBulkForm(field, title) {
+        if (!selection.size || bulkSubmitting) return;
+        bulkField = field;
+        const rows = bulkSelectedRows();
+        if ((field === 'account' || field === 'category') && rows.some(row => row.kind === '账户转账')) {
+            return toast(trText('请先取消选择账户转账'), true);
+        }
+        if (field === 'category' && rows.some(row => row.kind === '资金往来')) {
+            return toast(trText('请先取消选择资金往来'), true);
+        }
+        const values = field === 'account' ? state.accounts.map(item => item.name) :
+            field === 'category' ? state.categories.map(item => item.name) :
+            ['支出','收入','收入待确认','退款','资金往来','账户转账'];
+        if (!values.length) return toast(trText('请先添加账户或分类'), true);
+        const shared = value => rows.every(row => row[value] === rows[0][value]) ? rows[0][value] : '';
+        const accountOptions = (id, label, value) => '<div class="field"><label>' + trText(label) + '</label><select id="' + id + '"><option value="">' + trText('请选择') + '</option>' +
+            state.accounts.map(item => '<option value="' + esc(item.name) + '" ' + (item.name === value ? 'selected' : '') + '>' + esc(item.name) + '</option>').join('') + '</select></div>';
+        let fields = '<div class="field"><label>' + trText(title) + '</label><select id="bulkValue">' +
+            values.map(value => '<option value="' + esc(value) + '" ' + (value === shared(field) ? 'selected' : '') + '>' + esc(field === 'account' ? value : trText(value)) + '</option>').join('') + '</select></div>';
+        if (field === 'kind') {
+            const accountNames = state.accounts.map(item => item.name);
+            const defaultFrom = accountNames.includes(shared('fromAccount')) ? shared('fromAccount') : '';
+            const defaultTo = accountNames.includes(shared('toAccount')) ? shared('toAccount') : '';
+            const direction = ['支出','收入','中性'].includes(shared('direction'))
+                ? shared('direction') : shared('kind') === '支出' ? '支出' : '收入';
+            fields += '<div id="bulkCashFlow" hidden class="field"><label>' + trText('资金方向') + '</label><select id="bulkDirection">' +
+                ['支出','收入','中性'].map(item => '<option value="' + item + '" ' + (item === direction ? 'selected' : '') + '>' + trText(item) + '</option>').join('') + '</select></div>';
+            fields += '<div id="bulkTransfer" hidden>' + accountOptions('bulkFrom','转出账户',defaultFrom) + accountOptions('bulkTo','转入账户',defaultTo) + '</div>';
+            fields += '<p id="bulkHelp" class="settings-note"></p>';
+        }
+        const summary = '<p class="settings-note">' + trText('已选择') + ' ' + rows.length + ' ' + trText('笔') + ' · ' +
+            trText('总金额') + ' ' + money(rows.reduce((total, row) => total + Number(row.amount || 0), 0)) + '</p>';
+        show(sheetHeader(trText('批量修改')) + summary + fields + '<button class="save-btn" onclick="reviewBulk()">' + trText('检查批量修改') + '</button>');
+        if (field === 'kind') {
+            el('bulkValue').onchange = updateBulkKindFields;
+            updateBulkKindFields();
+        }
     }
-    window.bulkAccount = () => bulkForm('account', '批量指定账户', state.accounts.map(a => a.name));
-    window.bulkCategory = () => bulkForm('category', '批量指定分类', state.categories.map(c => c.name));
-    window.bulkKind = () => bulkForm('kind', '批量修改类型', ['支出', '收入', '收入待确认', '退款', '资金往来']);
-    window.applyBulk = function (field) {
-        native('batchUpdate', JSON.stringify(Array.from(selection)), field, el('bulkValue').value);
-        closeModal();
-        cancelSelection();
+    function updateBulkKindFields() {
+        const kind = el('bulkValue').value;
+        el('bulkCashFlow').hidden = kind !== '资金往来';
+        el('bulkTransfer').hidden = kind !== '账户转账';
+        const help = {
+            '退款': pick('退款必须关联原消费，保存后请逐笔完成关联。已关联退款不能批量选择。', 'Refunds need an original purchase. Link each one after saving. Linked refunds cannot be selected.'),
+            '账户转账': pick('转出和转入账户必须不同。', 'Choose two different accounts.'),
+            '收入待确认': pick('确认收入后再改为普通收入。', 'Confirm the income before marking it as regular income.')
+        };
+        el('bulkHelp').textContent = help[kind] || '';
+        el('bulkHelp').hidden = !help[kind];
+    }
+    window.bulkKind = () => beginBulkForm('kind', '批量修改类型');
+    window.bulkCategory = () => beginBulkForm('category', '批量指定分类');
+    window.bulkAccount = () => beginBulkForm('account', '批量指定账户');
+    window.bulkDelete = function () {
+        const rows = bulkSelectedRows();
+        if (!rows.length || bulkSubmitting) return;
+        const total = money(rows.reduce((sum, row) => sum + Number(row.amount || 0), 0));
+        if (!confirm(pick('确定删除 ' + rows.length + ' 笔交易，共 ' + total + '？批量删除无法撤销。',
+            'Delete ' + rows.length + ' transactions totaling ' + total + '? This cannot be undone.'))) return;
+        bulkSubmitting = true;
+        document.querySelectorAll('#bulkToolbar button').forEach(button => { button.disabled = true; });
+        native('deleteTransactions', JSON.stringify(rows.map(row => row.id)));
+    };
+    window.reviewBulk = function () {
+        if (!selection.size || bulkSubmitting) return;
+        const activeField = bulkField;
+        const value = el('bulkValue').value;
+        const options = {};
+        if (activeField === 'kind' && value === '资金往来') options.direction = el('bulkDirection').value;
+        if (activeField === 'kind' && value === '账户转账') {
+            options.fromAccount = el('bulkFrom').value;
+            options.toAccount = el('bulkTo').value;
+            if (!options.fromAccount || !options.toAccount || options.fromAccount === options.toAccount) {
+                return toast(trText('请选择两个不同账户'), true);
+            }
+        }
+        const rows = bulkSelectedRows();
+        pendingBulk = {ids: rows.map(row => row.id), field: activeField, value, options};
+        const targetLabel = activeField === 'kind' ? '交易类型变为' : activeField === 'category' ? '分类修改为' : '账户修改为';
+        const target = activeField === 'account' ? value : trText(value);
+        const extra = options.direction ? ' · ' + trText('资金方向') + ' · ' + trText(options.direction) :
+            options.fromAccount ? ' · ' + options.fromAccount + ' → ' + options.toAccount : '';
+        show(sheetHeader(trText('确认修改')) + '<div class="bulk-summary"><b>' + rows.length + ' ' + trText('笔交易') + ' · ' +
+            money(rows.reduce((total, row) => total + Number(row.amount || 0), 0)) + '</b>' +
+            esc(trText(targetLabel) + ' · ' + target + extra) + '</div><button class="save-btn" onclick="commitBulk()">' +
+            trText('确认修改') + '</button><button class="secondary-btn" onclick="backToBulkForm()">' + trText('返回修改') + '</button>');
+    };
+    window.backToBulkForm = function () {
+        if (!pendingBulk) return;
+        const {field} = pendingBulk;
+        beginBulkForm(field, field === 'kind' ? '批量修改类型' : field === 'category' ? '批量指定分类' : '批量指定账户');
+    };
+    window.commitBulk = function () {
+        if (!pendingBulk || bulkSubmitting) return;
+        bulkSubmitting = true;
+        el('sheet').querySelectorAll('button,select').forEach(control => { control.disabled = true; });
+        native('saveBatch', JSON.stringify(Object.assign({}, pendingBulk, pendingBulk.options)));
     };
     window.showPendingAccounts = function () {
         filter = '账户待确认';
         navigate('transactions');
     };
-
     window.periods = function () {
         const values = [['week', '周', 'Week'], ['month', '月', 'Month'], ['quarter', '季度', 'Quarter'], ['year', '年', 'Year'], ['custom', '自定义', 'Custom']];
         document.getElementById('periodTabs').innerHTML = values.map(function (item) {
@@ -676,6 +857,9 @@
     window.navigate = function (name) {
         if (page !== name) {
             selection.clear();
+            choosing = false;
+            pendingBulk = null;
+            bulkSubmitting = false;
             deleted.length = 0;
             pendingDelete = null;
             showUndoDelete();
@@ -691,7 +875,7 @@
     };
     window.handleBack = function () {
         if (el('modal').classList.contains('show')) closeModal();
-        else if (selection.size) cancelSelection();
+        else if (choosing) cancelSelection();
         else if (reportDrillCategory) exitCategoryDrill();
         else if (page !== 'home') navigate('home');
         else return false;
@@ -743,6 +927,28 @@
                 pendingDelete = null;
                 showUndoDelete();
                 break;
+            case 'batchDeleted':
+                bulkSubmitting = false;
+                closeModal();
+                choosing = false;
+                selection.clear();
+                toast(pick('已删除选中交易', 'Selected transactions deleted'));
+                break;
+            case 'batchSaved':
+                bulkSubmitting = false;
+                choosing = false;
+                selection.clear();
+                pendingBulk = null;
+                closeModal();
+                toast(trText('批量修改已保存'));
+                break;
+            case 'batchFailed':
+                bulkSubmitting = false;
+                if (el('modal').classList.contains('show')) {
+                    el('sheet').querySelectorAll('button,select').forEach(control => { control.disabled = false; });
+                }
+                toast(trText(value), true);
+                break;
             case 'restored':
                 restoring = false;
                 deleted.pop();
@@ -774,6 +980,13 @@
                 imageTarget = null;
                 break;
             case 'error':
+                if (bulkSubmitting) {
+                    bulkSubmitting = false;
+                    el('bulkToolbar').querySelectorAll('button').forEach(button => { button.disabled = false; });
+                    if (el('modal').classList.contains('show')) {
+                        el('sheet').querySelectorAll('button,select').forEach(control => { control.disabled = false; });
+                    }
+                }
                 if (value === '撤销失败') restoring = false;
                 if (value === '删除失败') pendingDelete = null;
                 showUndoDelete();
@@ -784,6 +997,14 @@
         }
     };
     document.addEventListener('DOMContentLoaded', () => {
+        el('txSearch').addEventListener('compositionstart', () => { searchComposing = true; });
+        el('txSearch').addEventListener('compositionend', event => {
+            searchComposing = false;
+            searchTransactions(event.target.value);
+        });
+        el('txSearch').addEventListener('input', event => {
+            if (!searchComposing) searchTransactions(event.target.value);
+        });
         if (window.Ledger) native('ready');
         else render();
     });

@@ -52,6 +52,58 @@ public final class DatabaseTest {
         assertEquals(name, expected, find(accounts, "name", name).getDouble("balance"), 0.001);
     }
 
+    @Test public void batchTypeChangesPreserveBalanceAndTransferBothAccountsAtomically() throws Exception {
+        ledger.addAccount("现金", 10000L, "2026-03-01");
+        ledger.addAccount("银行卡", 5000L, "2026-03-01");
+        ledger.importRows(new JSONArray().put(expense("one", "2026-03-02", 12))
+                .put(expense("two", "2026-03-03", 8))
+                .put(expense("three", "2026-03-04", 4)));
+        JSONArray ids = new JSONArray().put(transaction("one").getLong("id"))
+                .put(transaction("two").getLong("id"));
+        ledger.batchUpdate(ids, "kind", "资金往来", new JSONObject().put("direction", "中性"));
+        assertEquals("资金往来", transaction("one").getString("kind"));
+        assertEquals("中性", transaction("two").getString("direction"));
+        assertBalance("现金", 96);
+        assertEquals(4, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
+
+        JSONObject transferOptions = new JSONObject().put("fromAccount", "现金").put("toAccount", "银行卡");
+        ledger.batchUpdate(ids, "kind", "账户转账", transferOptions);
+        assertEquals("账户转账", transaction("one").getString("kind"));
+        assertEquals("现金", transaction("one").getString("fromAccount"));
+        assertEquals("银行卡", transaction("one").getString("toAccount"));
+        assertBalance("现金", 76);
+        assertBalance("银行卡", 70);
+
+        JSONArray partial = new JSONArray().put(transaction("three").getLong("id")).put(ids.getLong(0));
+        try {
+            ledger.batchUpdate(partial, "kind", "账户转账", transferOptions.put("toAccount", "现金"));
+            throw new AssertionError("Expected an identical-account transfer to roll the batch back");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("账户转账", transaction("one").getString("kind"));
+            assertEquals("支出", transaction("three").getString("kind"));
+        }
+        assertBalance("现金", 76);
+    }
+
+    @Test public void batchTypeChangeWillNotBreakLinkedRefundsOrTreatUnconfirmedIncomeAsOrdinary() throws Exception {
+        ledger.importRows(new JSONArray().put(expense("purchase", "2026-03-01", 10))
+                .put(refund("linked-refund", "2026-03-02", 2).put("originalWxId", "purchase")));
+        JSONArray purchaseId = new JSONArray().put(transaction("purchase").getLong("id"));
+        try {
+            ledger.batchUpdate(purchaseId, "kind", "收入", new JSONObject());
+            throw new AssertionError("Expected a purchase with linked refunds to stay an expense");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("支出", transaction("purchase").getString("kind"));
+        }
+        assertEquals(8, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
+
+        ledger.importRows(new JSONArray().put(expense("review-income", "2026-03-03", 5)
+                .put("kind", "收入待确认").put("direction", "收入")));
+        JSONArray incomeId = new JSONArray().put(transaction("review-income").getLong("id"));
+        ledger.batchUpdate(incomeId, "kind", "收入", new JSONObject());
+        assertEquals(5, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("income"), 0.001);
+    }
+
     @Test public void partialRefundsBeforePaymentLinkOnceAndRespectRemainingAmount() throws Exception {
         JSONArray rows = new JSONArray().put(refund("second", "2026-03-02", 5))
                 .put(refund("first", "2026-03-01", 10)).put(expense("payment", "2026-02-28", 20));
