@@ -63,12 +63,11 @@ button{border:0;cursor:pointer}
 .cat-amount{font-size:13px;font-weight:600;text-align:right}
 .barline{height:3px;width:105px;background:#edf0eb;border-radius:3px;margin-top:6px}
 .barline i{display:block;height:100%;background:#7b9bd0;border-radius:3px}
-.nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(600px,100%);padding:9px 10px max(13px,env(safe-area-inset-bottom));background:#fffffff0;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(600px,100%);padding:9px 10px max(13px,env(safe-area-inset-bottom));background:#fffffff0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
 .nav button{background:none;color:#9aa19c;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .nav b{font-size:19px;font-weight:400}
 .nav b{font-size:20px}
 .nav button.active{color:var(--accent)}
-.nav .addnav b{width:36px;height:28px;border-radius:14px;background:var(--accent);color:#fff;font-size:20px}
 .subhead{display:flex;align-items:center;gap:12px;margin:5px 2px 18px}
 .subhead h1{font-size:23px;margin:0;font-weight:600}
 .filters,.period-tabs{display:flex;gap:7px;overflow:auto;padding-bottom:13px}
@@ -171,7 +170,6 @@ button:disabled{opacity:.6}
 .nav button,.setting-row,.chip,.period-tabs button,.tx-detail,.field label,.settings-note,.tx-badge,.preview-stat span{font-size:12px}
 .nav button{min-height:44px}
 .hero-net,.metric b,.stat b,.cat-name,.tx-name,.tx-detail,.account-card span,.tx-amount{overflow-wrap:anywhere}
-.nav .addnav b{height:26px;line-height:24px}
 .tx,.field,.metric,.stat,.field-grid>*,.category-row>*{min-width:0}
 .tx{padding:11px 10px}
 .tx.selected{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft)}
@@ -262,7 +260,7 @@ button.category-row{background:none}
 <button class="setting-row danger" onclick="resetFlow()">恢复初始设置 <span>›</span></button></div><p class="settings-note" data-key="privacy">所有记账数据仅保存在本机，不使用网络服务或遥测。</p>
 </section>
 </main></div>
-<nav class="nav"><button class="active" data-page="home" onclick="navigate('home')"><b>⌂</b><span data-key="首页">首页</span></button><button data-page="transactions" onclick="navigate('transactions')"><b>≡</b><span data-key="交易">交易</span></button><button class="addnav" onclick="openEntry()"><b>＋</b><span data-key="记一笔">记一笔</span></button><button data-page="reports" onclick="navigate('reports')"><b>◌</b><span data-key="报表">报表</span></button>
+<nav class="nav"><button class="active" data-page="home" onclick="navigate('home')"><b>⌂</b><span data-key="首页">首页</span></button><button data-page="transactions" onclick="navigate('transactions')"><b>≡</b><span data-key="交易">交易</span></button><button data-page="reports" onclick="navigate('reports')"><b>◌</b><span data-key="报表">报表</span></button>
 </nav><div class="modal-backdrop" id="modal" onclick="if(event.target.id==='modal')closeModal()"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div><button hidden class="undo-toast" id="undoDelete" onclick="undoDelete()"></button>
 <script src="ui.js"></script>
 </body>
