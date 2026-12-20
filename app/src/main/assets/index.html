@@ -153,7 +153,21 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .metric span{color:var(--muted);font-size:11px}
 .metric b{display:block;font-size:20px;margin-top:5px}
 .chart-card h3{font-size:14px;margin:0 0 12px}
-.chart{width:100%;height:145px}
+.chart{width:100%;height:145px;touch-action:manipulation;cursor:pointer;outline:none}
+.chart:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
+.chart-focus{fill:var(--accent-soft);stroke:color-mix(in srgb,var(--accent) 42%,transparent);stroke-width:1;opacity:0;pointer-events:none}
+.chart-bar{transition:opacity .16s}
+.chart-bar.trend-dim{opacity:.24}
+.trend-detail{min-height:60px;margin:7px 0 8px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--ink)}
+.trend-detail.idle{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);text-align:center}
+.trend-detail-date{font-size:10.5px;line-height:1.25;font-weight:600;color:var(--muted);margin-bottom:4px}
+.trend-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.trend-detail-grid.single{grid-template-columns:1fr}
+.trend-value{min-width:0}
+.trend-value span{display:block;font-size:10px;line-height:1.15;color:var(--muted)}
+.trend-value b{display:block;margin-top:2px;font-size:clamp(12px,3.7vw,14px);line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trend-value.expense b{color:var(--chart-expense)}
+.trend-value.income b{color:var(--chart-income)}
 .report-range-nav{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;border-radius:14px}
 .range-button{flex:1;min-width:0;background:var(--accent-soft);border-radius:12px;font-size:clamp(12px,3.6vw,14px);color:var(--accent);padding:0 2px;min-height:44px;font-weight:600}
 .legend{font-size:10px;color:var(--muted)}

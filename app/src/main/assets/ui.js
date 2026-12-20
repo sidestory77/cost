@@ -38,6 +38,9 @@
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
         '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '图标风格': 'Icon style', '清简线稿': 'Clean lines', '软萌圆角': 'Soft rounded', '柔和实心': 'Soft solid', '柔彩徽章': 'Soft colors', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image', '卡片不透明度': 'Card opacity', '更透': 'More transparent', '更清晰': 'More solid', '数值越低，背景越明显': 'Lower values reveal more of your background', '导入背景图片后可看到透出效果': 'Import a background to preview this effect',
         '画面模式': 'Display mode', '白天模式': 'Light', '黑夜模式': 'Dark', '自动': 'Auto',
+        '点击趋势图查看当天具体收支': 'Tap the chart to see that day’s exact amounts',
+        '收支趋势图，点击或使用方向键选择日期': 'Income and expense trend. Tap or use the arrow keys to choose a date',
+        '净支出': 'Net spending', '结余': 'Net',
         '自动 · 当前白天，06:00–18:00 使用白天模式': 'Auto · Light now, 06:00–18:00 uses light mode',
         '自动 · 当前黑夜，18:00–次日 06:00 使用黑夜模式': 'Auto · Dark now, 18:00–06:00 uses dark mode',
         '跟随设备本地时区，在 06:00 和 18:00 自动切换': 'Follows the device time zone and switches automatically at 06:00 and 18:00',
@@ -137,6 +140,7 @@
     let customReportRange = null;
     let splitDraft = [], splitExpanded = false;
     let displayModeTimer = null, appliedSystemBarMode = '';
+    let trendContext = null, trendSelectedDate = '';
     const el = id => document.getElementById(id);
     const currentLanguage = () => state.prefs.language === 'en';
     const pick = (zh, en) => currentLanguage() ? en : zh;
@@ -1171,8 +1175,82 @@
         reportDrillCategory = '';
         loadReport();
     };
+    function trendDetailHtml(date) {
+        if (!trendContext) return '';
+        const day = trendContext.daily.get(date) || {expense: 0, income: 0};
+        const expense = Number(day.expense || 0), income = Number(day.income || 0);
+        const parsed = new Date(date + 'T12:00:00');
+        const dateLabel = parsed.toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'});
+        if (reportDrillCategory) {
+            return '<div class="trend-detail-date">' + esc(dateLabel) + '</div><div class="trend-detail-grid single"><div class="trend-value expense"><span>' +
+                esc(trText(reportDrillCategory) + ' · ' + trText('净支出')) + '</span><b>' + money(expense) + '</b></div></div>';
+        }
+        const balance = income - expense;
+        const balanceClass = balance > 0 ? ' income' : balance < 0 ? ' expense' : '';
+        return '<div class="trend-detail-date">' + esc(dateLabel) + '</div><div class="trend-detail-grid">' +
+            '<div class="trend-value expense"><span>' + trText('净支出') + '</span><b>' + money(expense) + '</b></div>' +
+            '<div class="trend-value income"><span>' + trText('收入') + '</span><b>' + money(income) + '</b></div>' +
+            '<div class="trend-value' + balanceClass + '"><span>' + trText('结余') + '</span><b>' + money(balance) + '</b></div></div>';
+    }
+    window.selectTrendDay = function (date) {
+        if (!trendContext || date < trendContext.data.from || date >= trendContext.data.to) return;
+        trendSelectedDate = date;
+        const svg = document.querySelector('#trendChart svg.chart');
+        const focus = el('trendFocus');
+        const index = Math.round((Date.parse(date) - trendContext.begin) / 86400000);
+        if (svg && focus) {
+            const markerWidth = Math.max(trendContext.step, 3);
+            const x = Math.max(0, Math.min(320 - markerWidth, (index + 0.5) * trendContext.step - markerWidth / 2));
+            focus.setAttribute('x', x);
+            focus.setAttribute('width', markerWidth);
+            focus.style.opacity = '1';
+            svg.querySelectorAll('.chart-bar').forEach(bar => bar.classList.toggle('trend-dim', bar.dataset.trendDate !== date));
+            svg.setAttribute('aria-label', date + ' · ' + (trendDetailHtml(date).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()));
+        }
+        const detail = el('trendDetail');
+        if (detail) {
+            detail.className = 'trend-detail';
+            detail.innerHTML = trendDetailHtml(date);
+        }
+    };
+    window.selectTrendAt = function (event, svg) {
+        if (!trendContext) return;
+        const box = svg.getBoundingClientRect();
+        if (!box.width) return;
+        const x = Math.max(0, Math.min(319.999, (event.clientX - box.left) / box.width * 320));
+        const index = Math.min(trendContext.days - 1, Math.floor(x / trendContext.step));
+        const date = new Date(trendContext.begin + index * 86400000).toISOString().slice(0, 10);
+        window.selectTrendDay(date);
+        svg.focus({preventScroll: true});
+    };
+    window.handleTrendKey = function (event, svg) {
+        if (!trendContext) return;
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        const current = trendSelectedDate
+            ? Math.round((Date.parse(trendSelectedDate) - trendContext.begin) / 86400000)
+            : -1;
+        if (event.key === 'Enter' || event.key === ' ') {
+            if (current < 0) window.selectTrendDay(new Date(trendContext.begin).toISOString().slice(0, 10));
+            return;
+        }
+        let next = current;
+        if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = trendContext.days - 1;
+        else if (event.key === 'ArrowRight') next = current < 0 ? 0 : current + 1;
+        else if (event.key === 'ArrowLeft') next = current < 0 ? trendContext.days - 1 : current - 1;
+        next = Math.max(0, Math.min(trendContext.days - 1, next));
+        const date = new Date(trendContext.begin + next * 86400000).toISOString().slice(0, 10);
+        window.selectTrendDay(date);
+        svg.focus({preventScroll: true});
+    };
     function trend(data) {
-        if (!data.daily.length) return '<div class="empty">' + pick('暂无交易', 'No transactions in this period') + '</div>';
+        if (!data.daily.length) {
+            trendContext = null;
+            trendSelectedDate = '';
+            return '<div class="empty">' + pick('暂无交易', 'No transactions in this period') + '</div>';
+        }
         const begin = Date.parse(data.from), end = Date.parse(data.to);
         const days = Math.round((end - begin) / 86400000);
         const step = 320 / days;
@@ -1181,19 +1259,26 @@
         const low = data.daily.reduce((m, day) => Math.min(m, day.expense), 0);
         const scale = 125 / (high - low || 1);
         const zero = 10 + high * scale;
-        function bar(x, value, color) {
+        trendContext = {data: data, daily: new Map(data.daily.map(day => [day.date, day])), begin: begin, days: days, step: step};
+        if (trendSelectedDate && (trendSelectedDate < data.from || trendSelectedDate >= data.to)) trendSelectedDate = '';
+        function bar(date, series, x, value, color) {
             const h = Math.abs(value) * scale;
             if (!h) return '';
-            return '<rect x="' + x + '" y="' + (value > 0 ? zero - h : zero) + '" width="' + width + '" height="' + h + '" fill="' + color + '"/>';
+            return '<rect class="chart-bar" data-trend-date="' + date + '" data-trend-series="' + series + '" x="' + x + '" y="' + (value > 0 ? zero - h : zero) + '" width="' + width + '" height="' + h + '" fill="' + color + '"/>';
         }
         const bars = data.daily.map(day => {
             const index = Math.round((Date.parse(day.date) - begin) / 86400000);
             const center = (index + 0.5) * step;
-            return bar(center - width, day.expense, getComputedStyle(document.body).getPropertyValue('--chart-expense').trim() || '#bd6d32') + bar(center, day.income, getComputedStyle(document.body).getPropertyValue('--chart-income').trim() || '#356ac3');
+            return bar(day.date, 'expense', center - width, day.expense, getComputedStyle(document.body).getPropertyValue('--chart-expense').trim() || '#bd6d32') +
+                bar(day.date, 'income', center, day.income, getComputedStyle(document.body).getPropertyValue('--chart-income').trim() || '#356ac3');
         }).join('');
         const legend = '<div class="legend"><span>' + pick('净支出', 'Net spending') + '</span>' +
             (reportDrillCategory ? '' : '<span>' + trText('收入') + '</span>') + '</div>';
-        return legend + '<svg class="chart" viewBox="0 0 320 145" preserveAspectRatio="none">' +
+        const label = trText('收支趋势图，点击或使用方向键选择日期');
+        return legend +
+            '<div class="trend-detail idle" id="trendDetail">' + trText('点击趋势图查看当天具体收支') + '</div>' +
+            '<svg class="chart" viewBox="0 0 320 145" preserveAspectRatio="none" tabindex="0" role="group" aria-label="' + esc(label) + '" onclick="selectTrendAt(event,this)" onkeydown="handleTrendKey(event,this)">' +
+            '<rect id="trendFocus" class="chart-focus" x="0" y="2" width="0" height="141" rx="4"/>' +
             '<path stroke="' + (getComputedStyle(document.body).getPropertyValue('--line').trim() || '#c4cec6') + '" d="M0 ' + zero + 'h320"/>' + bars + '</svg>' +
             '<div class="chart-labels"><span>' + esc(data.from) + '</span><span>' + new Date(end - 86400000).toISOString().slice(0,10) + '</span></div>';
     }
@@ -1207,6 +1292,7 @@
         ];
         el('reportMetrics').innerHTML = metrics.map(([label, value]) => '<div class="metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>').join('');
         el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()"><span class="arrow">‹</span> ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
+        if (trendContext && trendSelectedDate) window.selectTrendDay(trendSelectedDate);
         el('reportCategories').parentElement.hidden = detail;
         el('reportCategories').innerHTML = data.categories.map(item => categoryRow(item.name, item.amount)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
         el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
