@@ -3,8 +3,9 @@
         '拾账': 'Pocket Ledger', '首页': 'Home', '交易': 'Transactions', '记一笔': 'Add entry', '报表': 'Reports', '设置': 'Settings',
         '交易记录': 'Transactions', '收支报表': 'Reports', '分类消费': 'By category', '账户': 'Accounts', '管理': 'Manage',
         '导入微信账单': 'Import WeChat bill', '添加账户': 'Add account', '账户余额': 'Account balance', '当前余额': 'Current balance',
-        '留空表示未设置': 'Leave blank to keep unset', '余额起算时间（北京时间）': 'Start time (China time)', '父分类（可选）': 'Parent category (optional)',
-        '顶级分类': 'Top-level category', '分类名称': 'Category name', '新增分类': 'Add category', '分类预算': 'Category budgets',
+        '留空表示未设置': 'Leave blank to keep unset', '余额起算时间（北京时间）': 'Start time (China time)', '所属大类（可选）': 'Group (optional)',
+        '新建一个大类': 'New main category', '放在哪个大类': 'Place under', '大类': 'Main category', '大类合计': 'Main total', '小类': 'Subcategory', '个小类': 'subcategories',
+        '分类名称': 'Category name', '新增分类': 'Add category', '分类预算': 'Category budgets',
         '月度预算': 'Monthly budget', '保存预算': 'Save budget', '保存': 'Save', '保存账户': 'Save account', '取消': 'Cancel',
         '导入预览': 'Import preview', '新增': 'New', '重复': 'Duplicates', '失败跳过': 'Skipped', '待确认': 'Review', '异常行': 'Errors',
         '确认导入': 'Import', '日期': 'Date', '金额': 'Amount', '分类': 'Category', '交易类型': 'Type', '交易对方': 'Merchant',
@@ -29,14 +30,27 @@
         '只清空交易': 'Clear transactions', '恢复初始设置': 'Reset app', '账户待确认': 'Account to confirm', '待完善': 'Incomplete',
         '全部': 'All', '交通': 'Transport', '餐饮': 'Food', '购物': 'Shopping', '校园/学习': 'Study', '居住/通讯': 'Home & bills',
         '医疗': 'Health', '娱乐': 'Entertainment', '人情往来': 'Gifts', '其他': 'Other', '收支趋势': 'Trends', '结余': 'Net',
+        '早餐': 'Breakfast', '午餐': 'Lunch', '晚餐': 'Dinner', '零食饮料': 'Snacks & drinks',
+        '公交地铁': 'Public transport', '打车': 'Taxi', '火车机票': 'Trains & flights',
+        '日用品': 'Household goods', '服饰': 'Clothing', '数码': 'Electronics',
+        '教材文具': 'Books & supplies', '打印资料': 'Printing', '培训课程': 'Courses',
+        '房租房贷': 'Rent & mortgage', '水电燃气': 'Utilities', '手机网络': 'Phone & internet',
+        '挂号购药': 'Clinic & medicine', '检查治疗': 'Tests & treatment',
+        '影视会员': 'Streaming', '游戏': 'Games', '运动健身': 'Fitness',
+        '礼物': 'Presents', '红包礼金': 'Red envelopes',
         '确认恢复': 'Confirm reset', '确认清空': 'Confirm clear', '没有导入错误': 'No import errors', '没有交易记录': 'No transactions yet',
-        '未设置预算': 'No budget set', '余额未设置': 'Balance not set', '请输入 CLEAR TRANSACTIONS': 'Type CLEAR TRANSACTIONS',
-        '请输入 RESET APP': 'Type RESET APP', '起算日前的账单用于统计，不改变余额。': 'Older transactions remain in reports and do not change this balance.',
+        '未设置预算': 'No budget set', '余额未设置': 'Balance not set',
+        '起算日前的账单用于统计，不改变余额。': 'Older transactions remain in reports and do not change this balance.',
         '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。': 'Your data stays on this device. You can add accounts, budgets, or import a bill later.',
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
         '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '图标风格': 'Icon style', '清简线稿': 'Clean lines', '软萌圆角': 'Soft rounded', '柔和实心': 'Soft solid', '柔彩徽章': 'Soft colors', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image', '卡片不透明度': 'Card opacity', '更透': 'More transparent', '更清晰': 'More solid', '数值越低，背景越明显': 'Lower values reveal more of your background', '导入背景图片后可看到透出效果': 'Import a background to preview this effect',
+        '主题': 'Theme', '图标': 'Icons', '背景': 'Background', '显示': 'Display',
+        '数据导出': 'Export data', '交易明细表（CSV）': 'Transactions (CSV)', '结构化备份（JSON）': 'Structured backup (JSON)',
+        '正在准备导出…': 'Preparing export…', '已导出，请到保存位置查看': 'Exported. Open it from the location you chose.',
+        '无法打开系统保存位置': 'Could not open the system save dialog', '无法生成导出文件': 'Could not prepare the export',
+        '无法写入导出文件': 'Could not write the export file', '导出内容已失效，请重新导出': 'The export expired. Please try again.',
         '画面模式': 'Display mode', '白天模式': 'Light', '黑夜模式': 'Dark', '自动': 'Auto',
         '点击趋势图查看当天具体收支': 'Tap the chart to see that day’s exact amounts',
         '收支趋势图，点击或使用方向键选择日期': 'Income and expense trend. Tap or use the arrow keys to choose a date',
@@ -68,6 +82,14 @@
         '无法读取账单，请确认是微信导出的 .xlsx 文件。': 'Choose a WeChat bill in .xlsx format.',
         '无法读取这张小票图片。': 'Could not open the receipt image.', '修正内容无效': 'Check the corrected fields',
         '无法批量修改交易': 'Could not update the selected transactions', '请检查金额、日期和账户': 'Check amount, date and account',
+        '账户余额（截至结束日）': 'Account balance (as of period end)',
+        '请输入分类名称': 'Enter a category name', '分类名称已存在': 'That category already exists',
+        '分类名称不能超过20个字': 'Use 20 characters or fewer', '请选择有效的大类': 'Choose a valid main category',
+        '无法添加分类': 'Could not add the category', '它会作为小类，花费同时计入所选大类的合计。': 'It will be a subcategory whose spending also counts toward its main category.',
+        '大类预算按全部小类合计，小类预算只统计该小类。': 'A main category budget includes all its subcategories. A subcategory budget tracks only that subcategory.',
+        '请先勾选要修改的交易': 'Select the transactions you want to change first',
+        '将删除全部交易、账户、自定义分类、预算和设置，并恢复默认分类。此操作无法撤销。': 'This deletes all transactions, accounts, custom categories, budgets, and settings, then restores the default categories. It cannot be undone.',
+        '将删除全部交易和导入记录，账户余额回到已记录的余额，分类、账户和预算设置会保留。此操作无法撤销。': 'This deletes all transactions and import errors, restores accounts to their recorded balance, and keeps categories, accounts, and budgets. It cannot be undone.',
         '请填写有效的拆分明细': 'Enter valid split details', '拆分明细至少需要两项': 'Add at least two split items',
         '拆分明细合计必须等于交易金额': 'Split amounts must add up to the transaction amount',
         '只有支出可以拆分明细': 'Only expenses can be split', '已拆分交易不能关联退款': 'A split expense cannot be linked to a refund',
@@ -115,14 +137,56 @@
         ['居住/通讯', 'home'], ['医疗', 'health'], ['娱乐', 'fun'], ['人情往来', 'gifts'], ['其他', 'other']
     ]);
     const iconPreviewCategories = [['餐饮', 'food'], ['购物', 'shopping'], ['娱乐', 'fun']];
+    function categoryRootName(name) {
+        const value = String(name || '');
+        const item = (state.categories || []).find(category => category.name === value);
+        return item && item.parent ? item.parent : value;
+    }
+    function categoryChildren(name) {
+        return (state.categories || []).filter(category => category.parent === name);
+    }
+    function categoryDisplayName(name) {
+        const value = name || '待确认';
+        const root = categoryRootName(value);
+        return root && root !== value ? trText(root) + ' · ' + trText(value) : trText(value);
+    }
+    function categoryOptionLabel(name, isGroup) {
+        if (isGroup) return trText(name) + ' · ' + trText('大类');
+        return categoryRootName(name) !== name ? '↳ ' + trText(name) : trText(name);
+    }
+    function categorySelectOptions(selected, placeholder) {
+        const value = selected || '';
+        const categories = state.categories || [];
+        let html = '<option value="">' + esc(trText(placeholder || '请选择')) + '</option>';
+        const included = new Set();
+        for (const root of categories.filter(item => !item.parent)) {
+            const children = categories.filter(item => item.parent === root.name);
+            included.add(root.name);
+            if (children.length) {
+                html += '<optgroup label="' + esc(trText(root.name)) + '">';
+                html += '<option value="' + esc(root.name) + '" ' + (root.name === value ? 'selected' : '') + '>' + esc(categoryOptionLabel(root.name, true)) + '</option>';
+                for (const child of children) {
+                    included.add(child.name);
+                    html += '<option value="' + esc(child.name) + '" ' + (child.name === value ? 'selected' : '') + '>' + esc(categoryOptionLabel(child.name, false)) + '</option>';
+                }
+                html += '</optgroup>';
+            } else {
+                html += '<option value="' + esc(root.name) + '" ' + (root.name === value ? 'selected' : '') + '>' + esc(trText(root.name)) + '</option>';
+            }
+        }
+        if (value && !included.has(value)) {
+            html += '<option value="' + esc(value) + '" selected>' + esc(categoryDisplayName(value)) + '</option>';
+        }
+        return html;
+    }
     function categoryTone(name) {
-        return categoryTones.get(name) || 'other';
+        return categoryTones.get(categoryRootName(name)) || 'other';
     }
     function categoryIcon(name, requestedSet) {
         const selectedSet = iconSetNames[requestedSet] ? requestedSet :
             (iconSetNames[state.prefs.iconSet] ? state.prefs.iconSet : 'line');
         const glyphs = categoryGlyphSets[selectedSet];
-        const glyph = glyphs.get(name) || glyphs.get('其他');
+        const glyph = glyphs.get(categoryRootName(name)) || glyphs.get('其他');
         if (selectedSet === 'solid' || selectedSet === 'pastel') {
             return '<svg class="category-glyph glyph-' + selectedSet + '" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false">' + glyph + '</svg>';
         }
@@ -135,11 +199,11 @@
     let page = 'home', filter = '全部', period = 'month', periodOffset = 0, reportDrillCategory = '';
     let pendingDelete = null, restoring = false, importing = false, imageTarget = null, toastTimer, backgroundDraft = '';
     let currentReport = '';
-    let txQuery = '', choosing = false, visibleTransactions = 100, pendingBulk = null, bulkSubmitting = false, bulkField = '', searchComposing = false;
+    let txQuery = '', choosing = false, visibleTransactions = 100, pendingBulk = null, bulkSubmitting = false, bulkField = '', bulkActiveField = '', searchComposing = false;
     let transactionFrom = '', transactionTo = '';
     let customReportRange = null;
     let splitDraft = [], splitExpanded = false;
-    let displayModeTimer = null, appliedSystemBarMode = '';
+    let displayModeTimer = null, appliedSystemBarMode = '', appearanceTab = 'theme';
     let trendContext = null, trendSelectedDate = '';
     const el = id => document.getElementById(id);
     const currentLanguage = () => state.prefs.language === 'en';
@@ -173,12 +237,14 @@
         if (el('confirmImport')) native('cancelImport');
         const hasReceipt = !!el('receiptRef');
         const cancelCrop = !!backgroundDraft;
+        const closesBulkForm = !!el('sheet').querySelector('#bulkValue,.bulk-summary');
         if (cancelCrop) {
             backgroundDraft = '';
             native('cancelBackgroundCrop');
         }
         el('modal').className = 'modal-backdrop';
         el('sheet').innerHTML = '';
+        if (closesBulkForm) setBulkActive('');
         if (hasReceipt || cancelCrop) updateReceiptRetention();
     };
     function updateLanguage() {
@@ -200,6 +266,7 @@
         mint: '薄荷绿', sunshine: '晴空黄', cherry: '樱桃红', graphite: '石墨灰'
     };
     const colorModeNames = {day: '白天模式', night: '黑夜模式', auto: '自动'};
+    const appearanceTabNames = {theme: '主题', icons: '图标', background: '背景', display: '显示'};
     const colorModeIcons = {
         day: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/></svg>',
         night: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M18.9 15.8A8.2 8.2 0 0 1 8.2 5.1 8.4 8.4 0 1 0 18.9 15.8Z"/></svg>',
@@ -287,35 +354,46 @@
         }
         applyColorMode();
     }
-    window.openAppearance = function () {
+    window.openAppearance = function (requestedTab) {
+        if (appearanceTabNames[requestedTab]) appearanceTab = requestedTab;
         const current = state.prefs.appearance || 'simple';
         const currentIconSet = iconSetNames[state.prefs.iconSet] ? state.prefs.iconSet : 'line';
         const currentColorMode = normalizedColorMode(state.prefs.colorMode);
         const opacity = normalizedPanelOpacity(state.prefs.panelOpacity);
-        const modeOptions = Object.keys(colorModeNames).map(key => '<button class="display-mode-option ' + (key === currentColorMode ? 'active' : '') + '" data-color-mode="' + key + '" onclick="setColorMode(\'' + key + '\')"><span class="display-mode-icon">' + colorModeIcons[key] + '</span><span>' + trText(colorModeNames[key]) + '</span></button>').join('');
-        const modeStatus = currentColorMode === 'auto'
-            ? trText(effectiveColorMode() === 'day' ? '自动 · 当前白天，06:00–18:00 使用白天模式' : '自动 · 当前黑夜，18:00–次日 06:00 使用黑夜模式')
-            : pick((currentColorMode === 'day' ? '白天模式' : '黑夜模式') + '固定开启，可随时切换为自动。', (currentColorMode === 'day' ? 'Light' : 'Dark') + ' mode is fixed. You can switch to Auto at any time.');
-        const options = Object.keys(appearanceNames).map(key => '<button class="appearance-option ' + (key === current ? 'active' : '') + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><span>' + trText(appearanceNames[key]) + '</span><b>' + (key === current ? '✓' : '') + '</b></button>').join('');
-        const iconOptions = Object.keys(iconSetNames).map(key => '<button class="icon-style-option ' + (key === currentIconSet ? 'active' : '') + '" data-icon-set="' + key + '" onclick="setIconSet(\'' + key + '\')"><span class="icon-style-preview">' + iconPreviewCategories.map(([name, tone]) => '<span class="icon-preview-chip preview-' + key + '" data-tone="' + tone + '">' + categoryIcon(name, key) + '</span>').join('') + '</span><span>' + trText(iconSetNames[key]) + '</span></button>').join('');
-        const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
+        const tabs = Object.keys(appearanceTabNames).map(key =>
+            '<button class="appearance-tab ' + (key === appearanceTab ? 'active' : '') + '" role="tab" aria-selected="' + (key === appearanceTab ? 'true' : 'false') + '" data-appearance-tab="' + key + '" onclick="openAppearance(\'' + key + '\')">' + trText(appearanceTabNames[key]) + '</button>').join('');
+        let panel = '';
+        if (appearanceTab === 'theme') {
+            const options = Object.keys(appearanceNames).map(key => '<button class="appearance-option ' + (key === current ? 'active' : '') + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><span>' + trText(appearanceNames[key]) + '</span><b>' + (key === current ? '✓' : '') + '</b></button>').join('');
+            panel = '<p class="settings-note">' + trText('选择风格') + '</p><div class="appearance-options">' + options + '</div>';
+        } else if (appearanceTab === 'icons') {
+            const iconOptions = Object.keys(iconSetNames).map(key => '<button class="icon-style-option ' + (key === currentIconSet ? 'active' : '') + '" data-icon-set="' + key + '" onclick="setIconSet(\'' + key + '\')"><span class="icon-style-preview">' + iconPreviewCategories.map(([name, tone]) => '<span class="icon-preview-chip preview-' + key + '" data-tone="' + tone + '">' + categoryIcon(name, key) + '</span>').join('') + '</span><span>' + trText(iconSetNames[key]) + '</span></button>').join('');
+            panel = '<p class="settings-note">' + trText('图标风格') + '</p><div class="icon-style-options">' + iconOptions + '</div>';
+        } else if (appearanceTab === 'background') {
+            const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
+            panel = '<div class="appearance-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div><button class="secondary-btn" onclick="chooseBackground()">' + trText('导入背景图片') + '</button>' +
+                (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>' +
+                '<div class="appearance-opacity"><div class="appearance-opacity-head"><b>' + trText('卡片不透明度') + '</b><output id="panelOpacityValue" for="panelOpacity">' + opacity + '%</output></div>' +
+                '<input id="panelOpacity" type="range" min="30" max="100" step="1" value="' + opacity + '" style="--opacity-fill:' + opacity + '%" aria-label="' + trText('卡片不透明度') + '" oninput="previewPanelOpacity(this.value)" onchange="setPanelOpacity(this.value)">' +
+                '<div class="appearance-opacity-scale"><span>' + trText('更透') + '</span><span>' + trText('更清晰') + '</span></div>' +
+                '<p class="appearance-opacity-note">' + trText(state.prefs.backgroundImage ? '数值越低，背景越明显' : '导入背景图片后可看到透出效果') + '</p></div>';
+        } else {
+            const modeOptions = Object.keys(colorModeNames).map(key => '<button class="display-mode-option ' + (key === currentColorMode ? 'active' : '') + '" data-color-mode="' + key + '" onclick="setColorMode(\'' + key + '\')"><span class="display-mode-icon">' + colorModeIcons[key] + '</span><span>' + trText(colorModeNames[key]) + '</span></button>').join('');
+            const modeStatus = currentColorMode === 'auto'
+                ? trText(effectiveColorMode() === 'day' ? '自动 · 当前白天，06:00–18:00 使用白天模式' : '自动 · 当前黑夜，18:00–次日 06:00 使用黑夜模式')
+                : pick((currentColorMode === 'day' ? '白天模式' : '黑夜模式') + '固定开启，可随时切换为自动。', (currentColorMode === 'day' ? 'Light' : 'Dark') + ' mode is fixed. You can switch to Auto at any time.');
+            panel = '<p class="settings-note">' + trText('画面模式') + '</p><div class="display-mode-options">' + modeOptions + '</div><p class="display-mode-status">' + modeStatus + '</p>';
+        }
         show('<div class="sheet-head"><h2>' + trText('外观与背景') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
-            '<div class="display-mode-section"><p class="settings-note">' + trText('画面模式') + '</p><div class="display-mode-options">' + modeOptions + '</div><p class="display-mode-status">' + modeStatus + '</p></div>' +
-            '<p class="settings-note">' + trText('选择风格') + '</p><div class="appearance-options">' + options + '</div>' +
-            '<p class="settings-note">' + trText('图标风格') + '</p><div class="icon-style-options">' + iconOptions + '</div>' +
-            '<div class="appearance-opacity"><div class="appearance-opacity-head"><b>' + trText('卡片不透明度') + '</b><output id="panelOpacityValue" for="panelOpacity">' + opacity + '%</output></div>' +
-            '<input id="panelOpacity" type="range" min="30" max="100" step="1" value="' + opacity + '" style="--opacity-fill:' + opacity + '%" aria-label="' + trText('卡片不透明度') + '" oninput="previewPanelOpacity(this.value)" onchange="setPanelOpacity(this.value)">' +
-            '<div class="appearance-opacity-scale"><span>' + trText('更透') + '</span><span>' + trText('更清晰') + '</span></div>' +
-            '<p class="appearance-opacity-note">' + trText(state.prefs.backgroundImage ? '数值越低，背景越明显' : '导入背景图片后可看到透出效果') + '</p></div>' +
-            '<div class="appearance-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div><button class="secondary-btn" onclick="chooseBackground()">' + trText('导入背景图片') + '</button>' +
-            (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>');
+            '<div class="appearance-tabs" role="tablist" aria-label="' + trText('外观与背景') + '">' + tabs + '</div>' +
+            '<div class="appearance-panel" role="tabpanel" data-panel="' + appearanceTab + '">' + panel + '</div>');
     };
     window.setColorMode = function (key) {
         if (!colorModeNames[key]) return;
         state.prefs.colorMode = key;
         applyAppearance();
         native('setPref', 'colorMode', key);
-        openAppearance();
+        openAppearance('display');
         settings();
     };
     function showBackgroundCrop(token) {
@@ -378,7 +456,7 @@
         state.prefs.appearance = key;
         applyAppearance();
         native('setPref', 'appearance', key);
-        openAppearance();
+        openAppearance('theme');
         settings();
     };
     window.setIconSet = function (key) {
@@ -432,14 +510,41 @@
                 expense += spent;
             }
         }
-        return {income: income / 100, expense: expense / 100, categories};
+        const rolledUp = new Map();
+        for (const [leaf, spent] of categories) {
+            const root = categoryRootName(leaf);
+            rolledUp.set(root, (rolledUp.get(root) || 0) + spent);
+            if (root !== leaf) rolledUp.set(leaf, spent);
+        }
+        return {income: income / 100, expense: expense / 100, categories: rolledUp};
     }
-    function categoryRow(name, amount, max) {
+    function categoryRow(name, amount, max, level) {
         const width = max ? Math.max(0, 100 * amount / max) : 0;
         const bar = max && width ? '<div class="barline"><i style="width:' + width + '%"></i></div>' : '';
-        return '<button class="category-row" data-category="' + esc(name) + '" onclick="categoryDrill(this.dataset.category)">' +
-            '<span class="cat-icon" data-tone="' + categoryTone(name) + '">' + categoryIcon(name) + '</span><div class="cat-name">' + esc(trText(name)) + bar +
+        const child = level === 'child';
+        return '<button class="category-row' + (child ? ' child-row' : level === 'major' ? ' major-row' : '') + '" data-category="' + esc(name) + '" data-category-level="' + esc(level || 'root') + '" onclick="categoryDrill(this.dataset.category)">' +
+            '<span class="cat-icon" data-tone="' + categoryTone(name) + '">' + categoryIcon(name) + '</span><div class="cat-name">' + esc((child ? '↳ ' : '') + trText(name)) + bar +
             '</div><div class="cat-amount">' + money(amount) + ' <span class="arrow">›</span></div></button>';
+    }
+    function hierarchicalCategoryRows(categories) {
+        const totals = categories instanceof Map ? categories : new Map((categories || []).map(item => [item.name, item.amount]));
+        const rows = [], handled = new Set();
+        const roots = (state.categories || []).filter(item => !item.parent).map(item => item.name);
+        for (const name of totals.keys()) if (!roots.includes(name)) roots.push(name);
+        for (const root of roots) {
+            if (!totals.has(root)) continue;
+            const children = categoryChildren(root).filter(child => totals.has(child.name));
+            rows.push({name: root, amount: totals.get(root), level: children.length ? 'major' : 'root'});
+            handled.add(root);
+            for (const child of children) {
+                rows.push({name: child.name, amount: totals.get(child.name), level: 'child'});
+                handled.add(child.name);
+            }
+        }
+        for (const [name, amount] of totals) {
+            if (!handled.has(name)) rows.push({name, amount, level: 'root'});
+        }
+        return rows;
     }
     function home() {
         const {expense, income, categories} = monthTotals();
@@ -453,8 +558,9 @@
         const ratio = budget ? Math.max(0, expense / budget * 100) : 0;
         el('budgetCaption').textContent = budget ? Math.round(ratio) + '% · ' + money(expense) + ' / ' + money(budget) : trText('未设置预算');
         el('budgetProgress').style.width = Math.min(100, ratio) + '%';
-        const rank = Array.from(categories).sort((a, b) => b[1] - a[1]);
-        el('categoryRanking').innerHTML = rank.map(([name, cents]) => categoryRow(name, cents / 100, Math.max(0, rank[0][1] / 100))).join('') ||
+        const rows = hierarchicalCategoryRows(categories);
+        const largest = Math.max(0, ...rows.filter(row => row.level !== 'child').map(row => row.amount / 100));
+        el('categoryRanking').innerHTML = rows.map(row => categoryRow(row.name, row.amount / 100, largest, row.level)).join('') ||
             '<div class="empty">' + pick('暂无分类支出', 'No spending this month') + '</div>';
         el('homeAccounts').innerHTML = accountCards();
         renderCategoryBudgets();
@@ -488,9 +594,9 @@
         const title = account ? (currentLanguage() ? 'Account balance' : '账户余额') : (currentLanguage() ? 'Add account' : '添加账户');
         show('<div class="sheet-head"><h2>' + title + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Account name' : '账户名称') + '</label><input id="aname" value="' + esc(account ? account.name : '') + '" ' + (account ? 'readonly' : '') + '></div>' +
-            '<div class="field"><label>' + (currentLanguage() ? 'Balance at start time (optional)' : '起算余额（留空表示未设置）') + '</label><input id="abalance" type="number" step=".01" value="' + (account && account.openingBalance != null ? account.openingBalance : '') + '"></div>' +
-            '<div class="field"><label>' + pick('余额起算时间（北京时间）', 'Start time (China time)') + '</label><input id="adate" type="datetime-local" step="1" value="' + esc(entryTime(account && account.openingBalance != null ? account.openingDate : '')) + '"></div>' +
-            '<p class="settings-note">' + (currentLanguage() ? 'Enter your balance at this time. Earlier transactions only affect reports.' : '填写这个时点的余额。更早的流水只参与统计。') + '</p>' +
+            '<div class="field"><label>' + (currentLanguage() ? 'Current balance (optional)' : '余额金额（留空表示未设置）') + '</label><input id="abalance" type="number" step=".01" value="' + (account && account.balance != null ? account.balance : '') + '"></div>' +
+            '<div class="field"><label>' + pick('余额对应时间（北京时间）', 'Balance as of (China time)') + '</label><input id="adate" type="datetime-local" step="1" value="' + esc(entryTime('')) + '"></div>' +
+            '<p class="settings-note">' + (currentLanguage() ? 'Enter the current balance. Earlier reports reverse later transactions to calculate the balance at that time.' : '填写现在的余额即可。查看更早日期时，会自动扣除之后的收支，反推当时余额。') + '</p>' +
             '<button class="save-btn" onclick="saveAccount()">' + (currentLanguage() ? 'Save account' : '保存账户') + '</button>');
     };
 
@@ -498,7 +604,7 @@
         const name = el('aname').value.trim();
         const date = el('adate').value;
         if (!name || !date || !el('abalance').checkValidity()) {
-            return toast(pick('请检查账户名称、金额和起算时间', 'Check name, balance and start time'), true);
+            return toast(pick('请检查账户名称、金额和余额时间', 'Check name, balance and balance time'), true);
         }
         native('addAccount', name, el('abalance').value, date.length === 16 ? date + ':00' : date);
         closeModal();
@@ -516,10 +622,7 @@
         return Number.isSafeInteger(cents) ? cents : NaN;
     }
     function splitCategoryOptions(selected) {
-        const names = state.categories.map(item => item.name);
-        if (selected && !names.includes(selected)) names.push(selected);
-        return '<option value="">' + pick('请选择分类', 'Choose category') + '</option>' + names.map(name =>
-            '<option value="' + esc(name) + '" ' + (name === selected ? 'selected' : '') + '>' + esc(trText(name)) + '</option>').join('');
+        return categorySelectOptions(selected, '请选择分类');
     }
     function updateSplitSummary() {
         const summary = el('splitSummary');
@@ -627,9 +730,7 @@
         item = item || {};
         const editing = !!item.id;
         if (!editing) item.category = state.prefs.lastCategory || '';
-        const categories = state.categories.map(function (category) {
-            return '<option value="' + esc(category.name) + '" ' + (item.category === category.name ? 'selected' : '') + '>' + esc((category.parent ? '↳ ' : '') + trText(category.name)) + '</option>';
-        }).join('');
+        const categories = categorySelectOptions(item.category, '请选择');
         const accounts = state.accounts.map(function (account) {
             return '<option value="' + esc(account.name) + '" ' + (item.account === account.name ? 'selected' : '') + '>' + esc(account.name) + '</option>';
         }).join('');
@@ -646,7 +747,7 @@
             '<button class="save-btn" id="saveEntryButton" onclick="saveEntry(' + Number(item.id || 0) + ')">' + (currentLanguage() ? 'Save' : '保存') + '</button>' +
             '</div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Transaction type' : '交易类型') + '</label><select id="kind" onchange="updateEntryKindFields()">' + types.map(function (type) { return '<option value="' + type + '" ' + (kind === type ? 'selected' : '') + '>' + trText(type) + '</option>'; }).join('') + '</select></div>' +
-            '<div class="field-grid"><div class="field"><label>' + (currentLanguage() ? 'Category' : '分类') + '</label><select id="category"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + categories + '</select></div><div class="field"><label>' + (currentLanguage() ? 'Account' : '账户') + '</label><select id="account"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + accounts + '</select></div></div>' +
+            '<div class="field-grid"><div class="field"><label>' + (currentLanguage() ? 'Category' : '分类') + '</label><select id="category">' + categories + '</select></div><div class="field"><label>' + (currentLanguage() ? 'Account' : '账户') + '</label><select id="account"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + accounts + '</select></div></div>' +
             '<div id="splitSection" class="split-section"></div>' +
             '<div id="transferFields" style="display:none"><div class="field"><label>' + (currentLanguage() ? 'From account' : '转出账户') + '</label><select id="fromAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div><div class="field"><label>' + (currentLanguage() ? 'To account' : '转入账户') + '</label><select id="toAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div></div>' +
             '<div class="field" id="refundOriginalField" style="display:none"><label>' + (currentLanguage() ? 'Original expense' : '关联原消费') + '</label><select id="refundOriginal" onchange="selectRefundOriginal()"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + state.transactions.filter(function (transaction) { return transaction.kind === '支出' && transaction.id !== item.id && !(Array.isArray(transaction.splits) && transaction.splits.length); }).map(function (transaction) { return '<option value="' + transaction.id + '">' + esc((transaction.merchant || transaction.type) + ' · ' + transaction.date.slice(0, 10) + ' · ' + money(transaction.amount)) + '</option>'; }).join('') + '</select></div>' +
@@ -765,7 +866,7 @@
         const parts = row.kind === '支出' && Array.isArray(row.splits) ? row.splits : [];
         const hasSplits = parts.length > 0;
         const account = row.kind === '账户转账' ? row.fromAccount + ' → ' + row.toAccount : row.account || trText('账户待确认');
-        const label = hasSplits ? trText('已拆分') + ' · ' + parts.length + ' ' + trText('项') : row.kind === '支出' ? trText(row.category || row.kind) : trText(row.kind);
+        const label = hasSplits ? trText('已拆分') + ' · ' + parts.length + ' ' + trText('项') : row.kind === '支出' ? categoryDisplayName(row.category || row.kind) : trText(row.kind);
         const title = row.merchant || row.product || trText(row.type || row.kind);
         const details = [];
         if (row.product && row.product !== title) details.push(pick('商品 ', 'Item ') + row.product);
@@ -781,7 +882,7 @@
         const icon = selectable && choosing ? (selected ? '✓' : '') : categoryIcon(iconCategory);
         const tone = categoryTone(iconCategory);
         const splitHtml = hasSplits ? '<div class="tx-splits">' + parts.map(function (part) {
-            return '<div class="tx-split"><span class="tx-split-icon">' + categoryIcon(part.category) + '</span><span class="tx-split-name">' + esc(trText(part.category || '待确认')) + '</span><span class="tx-split-amount">' + money(part.amount) + '</span>' +
+            return '<div class="tx-split"><span class="tx-split-icon">' + categoryIcon(part.category) + '</span><span class="tx-split-name">' + esc(categoryDisplayName(part.category || '待确认')) + '</span><span class="tx-split-amount">' + money(part.amount) + '</span>' +
                 (part.note ? '<span class="tx-split-note">' + esc(part.note) + '</span>' : '') + '</div>';
         }).join('') + '</div>' : '';
         const action = selectable && choosing ? 'toggleSelect(' + row.id + ')' : 'editRow(' + row.id + ')';
@@ -807,6 +908,11 @@
     }
     function isBulkEligible(row) { return !(row.kind === '退款' && Number(row.originalId) > 0); }
     function normalizeSearch(value) { return String(value || '').trim().toLocaleLowerCase(); }
+    function categorySearchTerms(name) {
+        if (!name) return [];
+        const root = categoryRootName(name);
+        return root && root !== name ? [name, trText(name), root, trText(root)] : [name, trText(name)];
+    }
     function matchesSearch(row) {
         const words = normalizeSearch(txQuery).split(/\s+/).filter(Boolean);
         if (!words.length) return true;
@@ -814,10 +920,12 @@
             ? state.transactions.find(transaction => Number(transaction.id) === Number(row.originalId))
             : null;
         const splitFields = (Array.isArray(row.splits) ? row.splits : []).flatMap(function (part) {
-            return [part.category, part.note, String(part.amount), Number(part.amount).toFixed(2), money(part.amount)];
+            return categorySearchTerms(part.category).concat([part.note, String(part.amount), Number(part.amount).toFixed(2), money(part.amount)]);
         });
         const fields = Object.values(row).filter(value => value != null && typeof value !== 'object')
             .concat(related ? Object.values(related).filter(value => value != null && typeof value !== 'object') : [])
+            .concat(categorySearchTerms(row.category))
+            .concat(related ? categorySearchTerms(related.category) : [])
             .concat(splitFields)
             .concat([String(row.amount), Number(row.amount).toFixed(2), money(row.amount)])
             .map(value => String(value).toLocaleLowerCase());
@@ -872,7 +980,9 @@
         el('selectResults').textContent = eligible.length && eligible.every(row => selection.has(row.id))
             ? trText('取消全选') : trText('全选匹配项') + ' · ' + eligible.length;
         const linkedRefunds = rows.length - eligible.length;
-        el('selectHint').textContent = selection.size
+        el('selectHint').textContent = choosing && !selection.size
+            ? trText('请先勾选要修改的交易')
+            : selection.size
             ? trText('已选择') + ' ' + selection.size + ' / ' + rows.length + ' ' + trText('笔') +
                 (linkedRefunds ? ' · ' + linkedRefunds + ' ' + trText('笔已关联退款需单独编辑') : '') +
                 (hasTransfer ? ' · ' + trText('账户转账可改类型或删除，改分类和账户前请取消勾选。') : '')
@@ -910,6 +1020,7 @@
         transactionTo = to;
         visibleTransactions = 100;
         selection.clear();
+        setBulkActive('');
         renderTransactions();
     }
     window.openTransactionDates = function () {
@@ -922,6 +1033,7 @@
     window.setFilter = function (value) {
         filter = value;
         selection.clear();
+        setBulkActive('');
         visibleTransactions = 100;
         renderTransactions();
     };
@@ -929,6 +1041,7 @@
         if (!bulkSearchRows().some(isBulkEligible)) return toast(trText('没有可操作的交易'), true);
         choosing = true;
         selection.clear();
+        setBulkActive('');
         renderTransactions();
     };
     window.cancelSelection = function () {
@@ -936,6 +1049,7 @@
         choosing = false;
         selection.clear();
         pendingBulk = null;
+        setBulkActive('');
         renderTransactions();
     };
     window.toggleSelect = function (id) {
@@ -944,6 +1058,7 @@
         choosing = true;
         if (selection.has(row.id)) selection.delete(row.id);
         else selection.add(row.id);
+        if (!selection.size) setBulkActive('');
         renderTransactions();
     };
     window.selectResults = function () {
@@ -952,12 +1067,14 @@
         const allSelected = rows.every(row => selection.has(row.id));
         if (allSelected) rows.forEach(row => selection.delete(row.id));
         else rows.forEach(row => selection.add(row.id));
+        if (!selection.size) setBulkActive('');
         renderTransactions();
     };
     window.searchTransactions = function (value) {
         const query = normalizeSearch(value);
         if (query !== normalizeSearch(txQuery)) {
             selection.clear();
+            setBulkActive('');
             visibleTransactions = 100;
         }
         txQuery = value;
@@ -965,6 +1082,7 @@
     };
     window.clearSearch = function () {
         selection.clear();
+        setBulkActive('');
         txQuery = '';
         visibleTransactions = 100;
         el('txSearch').value = '';
@@ -975,9 +1093,19 @@
         visibleTransactions += 100;
         renderTransactions();
     };
+    function setBulkActive(field) {
+        bulkActiveField = field || '';
+        document.querySelectorAll('#bulkToolbar [data-bulk-action]').forEach(function (button) {
+            const active = button.dataset.bulkAction === bulkActiveField;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
     function beginBulkForm(field, title) {
-        if (!selection.size || bulkSubmitting) return;
+        if (bulkSubmitting) return;
         bulkField = field;
+        setBulkActive(field);
+        if (!selection.size) return toast(trText('请先勾选要修改的交易'), true);
         const rows = bulkSelectedRows();
         if ((field === 'account' || field === 'category') && rows.some(row => row.kind === '账户转账')) {
             return toast(trText('请先取消选择账户转账'), true);
@@ -995,8 +1123,11 @@
         const shared = value => rows.every(row => row[value] === rows[0][value]) ? rows[0][value] : '';
         const accountOptions = (id, label, value) => '<div class="field"><label>' + trText(label) + '</label><select id="' + id + '"><option value="">' + trText('请选择') + '</option>' +
             state.accounts.map(item => '<option value="' + esc(item.name) + '" ' + (item.name === value ? 'selected' : '') + '>' + esc(item.name) + '</option>').join('') + '</select></div>';
+        const choiceOptions = field === 'category'
+            ? categorySelectOptions(shared(field), '请选择')
+            : values.map(value => '<option value="' + esc(value) + '" ' + (value === shared(field) ? 'selected' : '') + '>' + esc(field === 'account' ? value : trText(value)) + '</option>').join('');
         let fields = '<div class="field"><label>' + trText(title) + '</label><select id="bulkValue">' +
-            values.map(value => '<option value="' + esc(value) + '" ' + (value === shared(field) ? 'selected' : '') + '>' + esc(field === 'account' ? value : trText(value)) + '</option>').join('') + '</select></div>';
+            choiceOptions + '</select></div>';
         if (field === 'kind') {
             const accountNames = state.accounts.map(item => item.name);
             const defaultFrom = accountNames.includes(shared('fromAccount')) ? shared('fromAccount') : '';
@@ -1033,10 +1164,15 @@
     window.bulkAccount = () => beginBulkForm('account', '批量指定账户');
     window.bulkDelete = function () {
         const rows = bulkSelectedRows();
-        if (!rows.length || bulkSubmitting) return;
+        if (bulkSubmitting) return;
+        setBulkActive('delete');
+        if (!rows.length) return toast(trText('请先勾选要修改的交易'), true);
         const total = money(rows.reduce((sum, row) => sum + Number(row.amount || 0), 0));
         if (!confirm(pick('确定删除 ' + rows.length + ' 笔交易，共 ' + total + '？批量删除无法撤销。',
-            'Delete ' + rows.length + ' transactions totaling ' + total + '? This cannot be undone.'))) return;
+            'Delete ' + rows.length + ' transactions totaling ' + total + '? This cannot be undone.'))) {
+            setBulkActive('');
+            return;
+        }
         bulkSubmitting = true;
         document.querySelectorAll('#bulkToolbar button').forEach(button => { button.disabled = true; });
         native('deleteTransactions', JSON.stringify(rows.map(row => row.id)));
@@ -1288,13 +1424,15 @@
         const name = trText(reportDrillCategory);
         const metrics = detail ? [[name + pick(' · 净支出', ' · Net spending'), money(data.expense)], [pick('交易笔数', 'Transactions'), rows.length]] : [
             [trText('收入'), money(data.income)], [trText('支出'), money(data.expense)], [trText('结余'), money(data.income - data.expense)],
-            [trText('账户余额'), state.accounts.some(a => a.balance != null) ? money(data.balance) : pick('未设置', 'Not set')]
+            [trText('账户余额（截至结束日）'), state.accounts.some(a => a.balance != null) ? money(data.balance) : pick('未设置', 'Not set')]
         ];
         el('reportMetrics').innerHTML = metrics.map(([label, value]) => '<div class="metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>').join('');
         el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()"><span class="arrow">‹</span> ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
         if (trendContext && trendSelectedDate) window.selectTrendDay(trendSelectedDate);
         el('reportCategories').parentElement.hidden = detail;
-        el('reportCategories').innerHTML = data.categories.map(item => categoryRow(item.name, item.amount)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
+        const categoryRows = hierarchicalCategoryRows(data.categories);
+        const largestCategory = Math.max(0, ...categoryRows.filter(row => row.level !== 'child').map(row => row.amount));
+        el('reportCategories').innerHTML = categoryRows.map(row => categoryRow(row.name, row.amount, largestCategory, row.level)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
         el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
         el('categoryTransactionTitle').textContent = pick('分类交易 · ', 'Transactions · ') + name;
         el('categoryTransactions').innerHTML = rows.map(row => txCard(row, false)).join('') || '<div class="empty">' + trText('没有交易记录') + '</div>';
@@ -1325,17 +1463,69 @@
     window.renderCategoryBudgets = function () {
         const target = document.getElementById('categoryBudgetsHome');
         if (!target) return;
-        target.innerHTML = (state.categoryBudgets || []).map(function (item) { return '<div class="category-row"><div class="cat-name">' + esc(currentLanguage() ? (translations[item.name] || item.name) : item.name) + '</div><div class="cat-amount">' + money(item.spent || 0) + ' / ' + money(item.budget) + '</div></div>'; }).join('') || '<div class="settings-note">' + (currentLanguage() ? 'Set category limits in Settings.' : '在设置中填写分类预算。') + '</div>';
+        target.innerHTML = (state.categoryBudgets || []).map(function (item) {
+            const child = categoryRootName(item.name) !== item.name;
+            return '<div class="category-row' + (child ? ' child-row' : '') + '"><div class="cat-name">' + esc(child ? '↳ ' + categoryDisplayName(item.name) : trText(item.name)) + '</div><div class="cat-amount">' + money(item.spent || 0) + ' / ' + money(item.budget) + '</div></div>';
+        }).join('') || '<div class="settings-note">' + (currentLanguage() ? 'Set category limits in Settings.' : '在设置中填写分类预算。') + '</div>';
     };
 
+    function categoryManagerRows() {
+        const categories = state.categories || [];
+        const roots = categories.filter(item => !item.parent);
+        const listed = new Set();
+        const rows = [];
+        for (const root of roots) {
+            const children = categories.filter(item => item.parent === root.name);
+            listed.add(root.name);
+            rows.push({item: root, children: children.length, level: children.length ? 'major' : 'root'});
+            for (const child of children) {
+                listed.add(child.name);
+                rows.push({item: child, parent: root.name, level: 'child'});
+            }
+        }
+        for (const item of categories) if (!listed.has(item.name)) rows.push({item, level: item.parent ? 'child' : 'root'});
+        return rows.map(function (row) {
+            const item = row.item;
+            const child = row.level === 'child';
+            const label = child ? '↳ ' + esc(trText(item.name)) : esc(trText(item.name)) + (row.level === 'major' ? ' <span class="category-kind">' + esc(trText('大类')) + '</span>' : '');
+            const right = item.budget ? money(item.budget) : row.level === 'major' ? row.children + ' ' + trText('个小类') : '';
+            return '<div class="category-row manager-row' + (child ? ' child-row' : row.level === 'major' ? ' major-row' : '') + '" data-category="' + esc(item.name) + '" data-category-level="' + esc(row.level) + '"><div class="cat-icon" data-tone="' + categoryTone(item.name) + '">' + categoryIcon(item.name) + '</div><div class="cat-name">' + label + '</div><div class="cat-amount">' + right + '</div></div>';
+        }).join('');
+    }
+
     window.openCategory = function () {
-        const parentOptions = state.categories.filter(function (item) { return !item.parent; }).map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Manage categories' : '分类管理') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (item) { return '<div class="category-row"><div class="cat-icon" data-tone="' + categoryTone(item.name) + '">' + categoryIcon(item.name) + '</div><div class="cat-name">' + esc(item.parent ? '↳ ' + item.name : item.name) + '</div><div class="cat-amount">' + (item.budget ? money(item.budget) : '') + '</div></div>'; }).join('') +
-            '<div class="field"><label>' + (currentLanguage() ? 'Category name' : '分类名称') + '</label><input id="newCategory"></div><div class="field"><label>' + (currentLanguage() ? 'Parent category (optional)' : '父分类（可选）') + '</label><select id="categoryParent"><option value="">' + (currentLanguage() ? 'Top-level category' : '顶级分类') + '</option>' + parentOptions + '</select></div><button class="save-btn" onclick="native(\'addCategory\',document.getElementById(\'newCategory\').value,document.getElementById(\'categoryParent\').value);closeModal()">' + (currentLanguage() ? 'Add category' : '新增分类') + '</button>');
+        const groupOptions = state.categories.filter(item => !item.parent).map(item => '<option value="' + esc(item.name) + '">' + esc(pick('归入「' + trText(item.name) + '」', 'Under “' + trText(item.name) + '”')) + '</option>').join('');
+        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Manage categories' : '分类管理') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+            '<div class="category-manager">' + categoryManagerRows() + '</div>' +
+            '<div class="field"><label>' + trText('分类名称') + '</label><input id="newCategory" maxlength="20" placeholder="' + esc(pick('例如：夜宵、咖啡', 'For example: coffee')) + '"></div>' +
+            '<div class="field"><label>' + trText('放在哪个大类') + '</label><select id="categoryParent"><option value="">' + trText('新建一个大类') + '</option>' + groupOptions + '</select></div>' +
+            '<p class="settings-note">' + trText('它会作为小类，花费同时计入所选大类的合计。') + '</p>' +
+            '<button class="save-btn" onclick="submitCategory()">' + trText('新增分类') + '</button>');
+    };
+
+    window.submitCategory = function () {
+        const input = el('newCategory');
+        const name = input.value.trim();
+        if (!name) return toast(trText('请输入分类名称'), true);
+        if (name.length > 20) return toast(trText('分类名称不能超过20个字'), true);
+        if (state.categories.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+            return toast(trText('分类名称已存在'), true);
+        }
+        const group = el('categoryParent').value;
+        native('addCategory', name, group);
+        closeModal();
     };
 
     window.openCategoryBudgets = function () {
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Category budgets' : '分类预算') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (category) { return '<div class="field"><label>' + esc(currentLanguage() ? (translations[category.name] || category.name) : category.name) + '</label><input data-category-budget="' + esc(category.name) + '" type="number" step=".01" value="' + (category.budget || '') + '"></div>'; }).join('') + '<button class="save-btn" onclick="document.querySelectorAll(\'[data-category-budget]\').forEach(function(input){native(\'saveCategoryBudget\',input.dataset.categoryBudget,input.value||\'0\')});native(\'refresh\');closeModal()">' + (currentLanguage() ? 'Save' : '保存') + '</button>');
+        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Category budgets' : '分类预算') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+            '<p class="settings-note">' + trText('大类预算按全部小类合计，小类预算只统计该小类。') + '</p>' +
+            state.categories.map(function (category) {
+                const child = !!category.parent;
+                const hasChildren = categoryChildren(category.name).length > 0;
+                const label = child ? '↳ ' + categoryDisplayName(category.name) : trText(category.name) + (hasChildren ? ' · ' + trText('大类合计') : '');
+                return '<div class="field"><label>' + esc(label) + '</label><input data-category-budget="' + esc(category.name) + '" data-category-level="' + (child ? 'child' : hasChildren ? 'major' : 'root') + '" type="number" step=".01" value="' + (category.budget || '') + '"></div>';
+            }).join('') +
+            '<button class="save-btn" onclick="document.querySelectorAll(\'[data-category-budget]\').forEach(function(input){native(\'saveCategoryBudget\',input.dataset.categoryBudget,input.value||\'0\')});native(\'refresh\');closeModal()">' + (currentLanguage() ? 'Save' : '保存') + '</button>');
     };
 
     window.openBudget = function () {
@@ -1383,12 +1573,12 @@
         try { value = JSON.parse(raw); } catch (error) { toast('导入行内容无效', true); return; }
         const en = currentLanguage();
         const descriptions = {date: en ? 'Date is invalid' : '日期无效', amount: en ? 'Amount is missing or invalid' : '金额缺失或无效', kind: en ? 'Transaction type is not recognized' : '交易类型无法识别', format: en ? 'Row is malformed' : '账单行格式无效'};
-        const categories = state.categories.map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
+        const categories = categorySelectOptions(value.category || '', '待确认');
         const known = state.accounts.slice();
         if (value.account && !known.some(a => a.name === value.account)) known.push({name: value.account});
         const accounts = known.map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
         const kinds = ['支出','收入','收入待确认','退款','资金往来'];
-        show('<div class="sheet-head"><h2>' + (en ? 'Fix imported row' : '修正导入行') + '</h2><button class="close" onclick="closeModal()">×</button></div><p class="settings-note">' + (descriptions[value.error] || descriptions.format) + '</p><div class="field"><label>' + (en ? 'Date' : '交易时间') + '</label><input id="fix-date" type="datetime-local" step="1" value="' + esc((value.date || '').replace(' ', 'T').slice(0,19)) + '"></div><div class="field"><label>' + (en ? 'Amount' : '金额（元）') + '</label><input id="fix-amount" inputmode="decimal" type="number" step=".01" value="' + esc(value.amount || '') + '"></div><div class="field"><label>' + (en ? 'Transaction type' : '收支类型') + '</label><select id="fix-kind">' + kinds.map(function (kind) { return '<option value="' + kind + '" ' + (value.kind === kind ? 'selected' : '') + '>' + trText(kind) + '</option>'; }).join('') + '</select></div><div class="field"><label>' + (en ? 'Category' : '分类') + '</label><select id="fix-category"><option value="">' + (en ? 'Choose' : '待确认') + '</option>' + categories + '</select></div><div class="field"><label>' + (en ? 'Account' : '账户') + '</label><select id="fix-account"><option value="">' + (en ? 'To confirm' : '账户待确认') + '</option>' + accounts + '</select></div><button class="save-btn" onclick="saveErrorRow()">' + (en ? 'Save corrected row' : '修正并保存') + '</button>');
+        show('<div class="sheet-head"><h2>' + (en ? 'Fix imported row' : '修正导入行') + '</h2><button class="close" onclick="closeModal()">×</button></div><p class="settings-note">' + (descriptions[value.error] || descriptions.format) + '</p><div class="field"><label>' + (en ? 'Date' : '交易时间') + '</label><input id="fix-date" type="datetime-local" step="1" value="' + esc((value.date || '').replace(' ', 'T').slice(0,19)) + '"></div><div class="field"><label>' + (en ? 'Amount' : '金额（元）') + '</label><input id="fix-amount" inputmode="decimal" type="number" step=".01" value="' + esc(value.amount || '') + '"></div><div class="field"><label>' + (en ? 'Transaction type' : '收支类型') + '</label><select id="fix-kind">' + kinds.map(function (kind) { return '<option value="' + kind + '" ' + (value.kind === kind ? 'selected' : '') + '>' + trText(kind) + '</option>'; }).join('') + '</select></div><div class="field"><label>' + (en ? 'Category' : '分类') + '</label><select id="fix-category">' + categories + '</select></div><div class="field"><label>' + (en ? 'Account' : '账户') + '</label><select id="fix-account"><option value="">' + (en ? 'To confirm' : '账户待确认') + '</option>' + accounts + '</select></div><button class="save-btn" onclick="saveErrorRow()">' + (en ? 'Save corrected row' : '修正并保存') + '</button>');
         document.getElementById('fix-date').value = (value.date || '').replace(' ', 'T').slice(0,19);
         document.getElementById('fix-category').value = value.category || '';
         document.getElementById('fix-account').value = value.account || '';
@@ -1440,23 +1630,41 @@
     };
     window.clearFlow = () => confirmClear(false);
     window.resetFlow = () => confirmClear(true);
-    function confirmClear(reset) {
-        const code = reset ? 'RESET APP' : 'CLEAR TRANSACTIONS';
-        show(sheetHeader(trText(reset ? '恢复初始设置' : '只清空交易')) +
-            '<p class="settings-note">' + trText('请输入 ' + code) + '</p><input id="confirmText" autocomplete="off">' +
-            '<button class="save-btn" id="clearButton">' + trText(reset ? '确认恢复' : '确认清空') + '</button>');
-        el('clearButton').onclick = function () {
-            if (el('confirmText').value !== code) return toast(pick('确认文字不正确', 'The confirmation text does not match'), true);
-            native(reset ? 'resetAll' : 'clearTransactions');
-            closeModal();
+    window.openExport = function () {
+        const option = function (kind, badge, title, description) {
+            return '<button class="export-option" data-export-kind="' + kind + '" onclick="startExport(\'' + kind + '\')"><span class="export-badge">' + badge + '</span><span><b>' + trText(title) + '</b><small>' + description + '</small></span><span class="arrow">›</span></button>';
         };
+        show(sheetHeader(trText('数据导出')) +
+            '<div class="export-options">' +
+            option('csv', 'CSV', '交易明细表（CSV）', pick('每笔收支、转账和拆分占一行，可用 Excel 或 WPS 打开。', 'One row per transaction or split item. Opens in Excel or WPS.')) +
+            option('json', 'JSON', '结构化备份（JSON）', pick('包含交易、分类、账户、预算和分类规则，适合备份或迁移。', 'Includes transactions, categories, accounts, budgets and learned rules for backup or migration.')) +
+            '</div><p class="settings-note">' + pick('保存位置由你选择。JSON 不包含小票图片和自定义背景图片。', 'You choose where to save it. JSON does not include receipt images or your custom background.') + '</p>');
+    };
+    window.startExport = function (kind) {
+        if (kind !== 'csv' && kind !== 'json') return;
+        document.querySelectorAll('.export-option').forEach(function (button) { button.disabled = true; });
+        toast(trText('正在准备导出…'));
+        native(kind === 'csv' ? 'exportCsv' : 'exportJson');
+    };
+    function confirmClear(reset) {
+        show(sheetHeader(trText(reset ? '恢复初始设置' : '只清空交易')) +
+            '<p class="settings-note">' + trText(reset ?
+                '将删除全部交易、账户、自定义分类、预算和设置，并恢复默认分类。此操作无法撤销。' :
+                '将删除全部交易和导入记录，账户余额回到已记录的余额，分类、账户和预算设置会保留。此操作无法撤销。') + '</p>' +
+            '<button class="save-btn danger-confirm" id="clearButton" onclick="confirmClearAction(' + (reset ? 'true' : 'false') + ')">' + trText(reset ? '确认恢复' : '确认清空') + '</button>' +
+            '<button class="secondary-btn" onclick="closeModal()">' + trText('取消') + '</button>');
     }
+    window.confirmClearAction = function (reset) {
+        native(reset ? 'resetAll' : 'clearTransactions');
+        closeModal();
+    };
     window.navigate = function (name) {
         if (page !== name) {
             selection.clear();
             choosing = false;
             pendingBulk = null;
             bulkSubmitting = false;
+            setBulkActive('');
             deleted.length = 0;
             pendingDelete = null;
             showUndoDelete();
@@ -1531,6 +1739,7 @@
                 closeModal();
                 choosing = false;
                 selection.clear();
+                setBulkActive('');
                 toast(pick('已删除选中交易', 'Selected transactions deleted'));
                 break;
             case 'batchSaved':
@@ -1538,6 +1747,7 @@
                 choosing = false;
                 selection.clear();
                 pendingBulk = null;
+                setBulkActive('');
                 closeModal();
                 toast(trText('批量修改已保存'));
                 break;
@@ -1588,7 +1798,15 @@
             case 'backgroundSource':
                 showBackgroundCrop(value);
                 break;
+            case 'exported':
+                closeModal();
+                toast(trText('已导出，请到保存位置查看'));
+                break;
+            case 'exportCancelled':
+                openExport();
+                break;
             case 'error':
+                document.querySelectorAll('.export-option').forEach(function (button) { button.disabled = false; });
                 if (el('cropSave')?.dataset.saving) {
                     delete el('cropSave').dataset.saving;
                     el('cropSave').disabled = false;

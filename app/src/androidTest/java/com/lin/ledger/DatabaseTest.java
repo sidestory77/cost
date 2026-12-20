@@ -295,7 +295,7 @@ public final class DatabaseTest {
     }
 
     @Test public void splitExpenseUsesDetailedCategoriesWithoutDoubleCountingTheParent() throws Exception {
-        ledger.addAccount("微信零钱", 100000L, "2026-03-01");
+        ledger.addAccount("现金", 1000000L, "2026-03-01");
         JSONArray parts = new JSONArray()
                 .put(new JSONObject().put("category", "居住/通讯").put("amount", 800).put("note", "住宿 · 朋友代付"))
                 .put(new JSONObject().put("category", "餐饮").put("amount", 200).put("note", "吃饭 · 朋友代付"));
@@ -307,7 +307,7 @@ public final class DatabaseTest {
         assertEquals("居住/通讯", saved.getString("category"));
         assertEquals(2, saved.getJSONArray("splits").length());
         assertEquals("住宿 · 朋友代付", saved.getJSONArray("splits").getJSONObject(0).getString("note"));
-        assertBalance("微信零钱", 9000);
+        assertBalance("现金", 9000);
 
         JSONObject march = ledger.totals("2026-03-01", "2026-04-01", "");
         assertEquals(1000, march.getDouble("expense"), 0.001);
@@ -393,5 +393,109 @@ public final class DatabaseTest {
         } catch (IllegalArgumentException expected) {
             assertEquals("有退款关联的交易不能拆分", expected.getMessage());
         }
+    }
+
+    @Test public void subcategoriesRollUpIntoTotalsAndKeepTheirOwnBreakdown() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-03-01");
+        ledger.saveTransaction(expense("breakfast", "2026-03-02", 10).put("category", "早餐"));
+        ledger.saveTransaction(expense("lunch", "2026-03-03", 20).put("category", "午餐"));
+        ledger.saveTransaction(expense("direct", "2026-03-04", 5));
+        ledger.saveTransaction(expense("taxi", "2026-03-05", 7).put("category", "打车"));
+
+        JSONArray categories = new JSONObject(ledger.snapshot("")).getJSONArray("categories");
+        assertEquals(32, categories.length());
+        assertEquals("餐饮", categories.getJSONObject(0).getString("name"));
+        assertEquals("早餐", categories.getJSONObject(1).getString("name"));
+        assertEquals("午餐", categories.getJSONObject(2).getString("name"));
+        assertEquals("餐饮", find(categories, "name", "早餐").getString("parent"));
+        assertEquals("", find(categories, "name", "餐饮").getString("parent"));
+
+        JSONObject month = ledger.totals("2026-03-01", "2026-04-01", "");
+        assertEquals(42, month.getDouble("expense"), 0.001);
+        assertEquals(35, find(month.getJSONArray("categories"), "name", "餐饮").getDouble("amount"), 0.001);
+        assertEquals(10, find(month.getJSONArray("categories"), "name", "早餐").getDouble("amount"), 0.001);
+        assertEquals(20, find(month.getJSONArray("categories"), "name", "午餐").getDouble("amount"), 0.001);
+        assertEquals(7, find(month.getJSONArray("categories"), "name", "交通").getDouble("amount"), 0.001);
+        assertEquals(7, find(month.getJSONArray("categories"), "name", "打车").getDouble("amount"), 0.001);
+
+        JSONObject food = ledger.totals("2026-03-01", "2026-04-01", "餐饮");
+        assertEquals(35, food.getDouble("expense"), 0.001);
+        assertEquals(3, food.getJSONArray("transactions").length());
+        JSONObject breakfast = ledger.totals("2026-03-01", "2026-04-01", "早餐");
+        assertEquals(10, breakfast.getDouble("expense"), 0.001);
+        assertEquals(1, breakfast.getJSONArray("transactions").length());
+        assertEquals("breakfast", breakfast.getJSONArray("transactions").getJSONObject(0).getString("wxId"));
+        assertEquals(7, ledger.totals("2026-03-01", "2026-04-01", "交通").getDouble("expense"), 0.001);
+
+        JSONObject summary = ledger.categorySummary("2026-03");
+        assertEquals(35, find(summary.getJSONArray("categories"), "name", "餐饮").getDouble("spent"), 0.001);
+        assertEquals(10, find(summary.getJSONArray("categories"), "name", "早餐").getDouble("spent"), 0.001);
+
+        ledger.addCategory("咖啡", "餐饮");
+        ledger.addCategory("宠物", "");
+        JSONArray saved = new JSONObject(ledger.snapshot("")).getJSONArray("categories");
+        assertEquals("餐饮", find(saved, "name", "咖啡").getString("parent"));
+        assertEquals("", find(saved, "name", "宠物").getString("parent"));
+        try {
+            ledger.addCategory("早餐", "餐饮");
+            throw new AssertionError("Expected duplicate category names to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("分类名称已存在", expected.getMessage());
+        }
+    }
+
+    @Test public void reportBalanceRewindsTransactionsNewerThanTheSelectedPeriod() throws Exception {
+        ledger.addAccount("现金", 10000L, "2026-06-01");
+        ledger.saveTransaction(expense("march", "2026-03-10", 20));
+        ledger.saveTransaction(expense("april", "2026-04-10", 15));
+        ledger.saveTransaction(new JSONObject().put("date", "2026-05-10T12:00:00").put("kind", "收入")
+                .put("direction", "收入").put("amount", 30).put("account", "现金").put("merchant", "兼职"));
+
+        assertBalance("现金", 100);
+        assertEquals(85, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
+        assertEquals(70, ledger.totals("2026-04-01", "2026-05-01", "").getDouble("balance"), 0.001);
+        assertEquals(100, ledger.totals("2026-05-01", "2026-06-01", "").getDouble("balance"), 0.001);
+        assertEquals(100, ledger.totals("2026-06-01", "2026-07-01", "").getDouble("balance"), 0.001);
+    }
+
+    @Test public void csvExportUsesUtf8AndExpandsSplitDetailsWithEscaping() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-03-01");
+        ledger.saveTransaction(expense("coffee", "2026-03-02", 12.5)
+                .put("merchant", "咖啡馆, \"一号\"").put("product", "拿铁").put("category", "早餐"));
+        JSONArray parts = new JSONArray()
+                .put(new JSONObject().put("category", "早餐").put("amount", 60).put("note", "自己, 50%"))
+                .put(new JSONObject().put("category", "打车").put("amount", 40).put("note", "朋友代付"));
+        ledger.saveTransaction(expense("trip", "2026-03-03", 100)
+                .put("merchant", "周末出行").put("splits", parts));
+
+        String csv = ledger.exportCsv();
+        assertTrue(csv.startsWith("\uFEFF交易编号,交易时间,收支类型,金额,原交易金额,资金方向,交易对方,商品,大类,小类,明细备注,账户,转出账户,转入账户,状态,备注\r\n"));
+        assertTrue(csv.contains("\"咖啡馆, \"\"一号\"\"\""));
+        assertTrue(csv.contains(",12.50,12.50,支出,\"咖啡馆, \"\"一号\"\"\",拿铁,餐饮,早餐,,现金"));
+        String[] lines = csv.substring(1).split("\r\n");
+        assertEquals(4, lines.length);
+        assertTrue(lines[1].contains(",60.00,100.00,支出,周末出行,套餐,餐饮,早餐,\"自己, 50%\",现金"));
+        assertTrue(lines[2].contains(",40.00,100.00,支出,周末出行,套餐,交通,打车,朋友代付,现金"));
+    }
+
+    @Test public void jsonExportContainsStructuredDataLearnedRulesAndCategoryParents() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-03-01");
+        ledger.addCategory("咖啡", "餐饮");
+        ledger.learnRule("咖啡馆", "拿铁", "咖啡");
+        ledger.saveTransaction(expense("coffee", "2026-03-02", 18).put("category", "咖啡").put("merchant", "咖啡馆"));
+
+        JSONObject exported = new JSONObject(ledger.exportJson());
+        assertEquals("shizhang-backup", exported.getString("format"));
+        assertEquals(9, exported.getInt("schemaVersion"));
+        assertTrue(!exported.getString("exportedAt").isEmpty());
+        assertEquals(1, exported.getJSONArray("transactions").length());
+        assertEquals(1, exported.getJSONArray("accounts").length());
+        assertEquals("餐饮", find(exported.getJSONArray("categories"), "name", "咖啡").getString("parent"));
+        assertEquals(1, exported.getJSONArray("rules").length());
+        JSONObject rule = exported.getJSONArray("rules").getJSONObject(0);
+        assertEquals("咖啡馆", rule.getString("merchant"));
+        assertEquals("拿铁", rule.getString("product"));
+        assertEquals("咖啡", rule.getString("category"));
+        assertTrue(exported.getString("imageNote").contains("not included"));
     }
 }

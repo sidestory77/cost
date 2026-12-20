@@ -32,8 +32,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -43,6 +45,8 @@ public final class MainActivity extends Activity {
     private static final int PICK_XLSX = 51;
     private static final int PICK_IMAGE = 52;
     private static final int PICK_BACKGROUND = 53;
+    private static final int EXPORT_CSV = 54;
+    private static final int EXPORT_JSON = 55;
     private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
     private static final String APP_URL = "file:///android_asset/index.html";
@@ -57,6 +61,10 @@ public final class MainActivity extends Activity {
     private JSONArray stagedRows;
     private String pendingReceipt;
     private String pendingBackground;
+    private volatile String pendingExportContent;
+    private volatile String pendingExportName;
+    private volatile String pendingExportMime;
+    private volatile String pendingExportKind;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -241,6 +249,53 @@ public final class MainActivity extends Activity {
         sendSnapshot();
     }
 
+    private void prepareExport(String kind) {
+        boolean csv = "csv".equals(kind);
+        pendingExportContent = csv ? database.exportCsv() : database.exportJson();
+        pendingExportKind = kind;
+        pendingExportMime = csv ? "text/csv" : "application/json";
+        pendingExportName = (csv ? "拾账-交易明细-" : "拾账-数据备份-")
+                + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")) + (csv ? ".csv" : ".json");
+        runOnUiThread(() -> {
+            if (webView == null || isFinishing()) return;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(pendingExportMime);
+            intent.putExtra(Intent.EXTRA_TITLE, pendingExportName);
+            try {
+                startActivityForResult(intent, csv ? EXPORT_CSV : EXPORT_JSON);
+            } catch (ActivityNotFoundException error) {
+                clearPendingExport();
+                send("error", "无法打开系统保存位置");
+            }
+        });
+    }
+
+    private void clearPendingExport() {
+        pendingExportContent = null;
+        pendingExportName = null;
+        pendingExportMime = null;
+        pendingExportKind = null;
+    }
+
+    private void finishExport(Uri uri) {
+        runTask(() -> {
+            String content = pendingExportContent;
+            String kind = pendingExportKind;
+            if (content == null) {
+                send("error", "导出内容已失效，请重新导出");
+                return;
+            }
+            try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                if (output == null) throw new java.io.IOException("No output stream");
+                output.write(content.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            }
+            clearPendingExport();
+            send("exported", kind);
+        }, "无法写入导出文件");
+    }
+
     private static long cents(String amount) {
         return new BigDecimal(amount.trim()).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
@@ -335,11 +390,11 @@ public final class MainActivity extends Activity {
             runTask(() -> database.saveCategoryBudget(category, cents(amount)), "预算金额无效");
         }
 
-        @JavascriptInterface public void addCategory(String name, String parent) {
+        @JavascriptInterface public void addCategory(String name, String group) {
             runTask(() -> {
-                database.addCategory(name, parent);
+                database.addCategory(name, group);
                 sendSnapshot();
-            }, "无法批量修改交易");
+            }, "无法添加分类");
         }
 
         @JavascriptInterface public void adjust(long id, String field, String value) {
@@ -375,6 +430,14 @@ public final class MainActivity extends Activity {
                 send("batchSaved", "");
                 sendSnapshot();
             });
+        }
+
+        @JavascriptInterface public void exportCsv() {
+            runTask(() -> prepareExport("csv"), "无法生成导出文件");
+        }
+
+        @JavascriptInterface public void exportJson() {
+            runTask(() -> prepareExport("json"), "无法生成导出文件");
         }
 
         @JavascriptInterface public void report(String from, String to, String category) {
@@ -463,6 +526,15 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == EXPORT_CSV || requestCode == EXPORT_JSON) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                clearPendingExport();
+                send("exportCancelled", "");
+            } else {
+                finishExport(data.getData());
+            }
+            return;
+        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (requestCode == PICK_XLSX) {
