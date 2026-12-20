@@ -70,6 +70,35 @@ final class Receipts {
         }
     }
 
+    synchronized String cropBackground(String draft, double left, double top, double width, double height) throws IOException {
+        if (draft == null || !TOKEN.matcher(draft).matches() || !(left >= 0 && top >= 0 && width > 0 && height > 0
+                && left + width <= 1.00001 && top + height <= 1.00001)) throw new IOException("Invalid crop");
+        Bitmap source = decode(new File(directory, draft));
+        String token = UUID.randomUUID().toString().replace("-", "") + ".jpg";
+        File target = new File(directory, token);
+        boolean saved = false;
+        Bitmap crop = null;
+        try {
+            int w = source.getWidth(), h = source.getHeight();
+            int x = Math.min(w - 1, (int) Math.round(left * w));
+            int y = Math.min(h - 1, (int) Math.round(top * h));
+            crop = Bitmap.createBitmap(source, x, y,
+                    Math.max(1, Math.min(w - x, (int) Math.round(width * w))),
+                    Math.max(1, Math.min(h - y, (int) Math.round(height * h))));
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                if (!crop.compress(Bitmap.CompressFormat.JPEG, 90, out)) {
+                    throw new IOException("Cannot encode background image");
+                }
+            }
+            saved = true;
+            return token;
+        } finally {
+            if (crop != null && crop != source) crop.recycle();
+            source.recycle();
+            if (!saved) target.delete();
+        }
+    }
+
     private void copySource(Uri uri, File source) throws IOException {
         try (InputStream in = resolver.openInputStream(uri);
              FileOutputStream out = new FileOutputStream(source)) {

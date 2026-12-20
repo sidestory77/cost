@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "ledger-worker"));
     private JSONArray stagedRows;
     private String pendingReceipt;
+    private String pendingBackground;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -214,6 +215,7 @@ public final class MainActivity extends Activity {
         else database.clearTransactions();
         stagedRows = null;
         pendingReceipt = null;
+        pendingBackground = null;
         receipts.prune(database.receiptTokens());
         sendSnapshot();
     }
@@ -405,6 +407,7 @@ public final class MainActivity extends Activity {
                     if (tokens.contains(pendingReceipt)) pendingReceipt = null;
                     else tokens.add(pendingReceipt);
                 }
+                if (pendingBackground != null) tokens.add(pendingBackground);
                 receipts.prune(tokens);
             });
         }
@@ -412,6 +415,20 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void chooseImage() { openPicker(PICK_IMAGE, "image/*"); }
 
         @JavascriptInterface public void chooseBackgroundImage() { openBackgroundPicker(); }
+
+        @JavascriptInterface public void cancelBackgroundCrop() {
+            runTask(() -> pendingBackground = null);
+        }
+
+        @JavascriptInterface public void saveBackgroundCrop(double left, double top, double width, double height) {
+            runTask(() -> {
+                String token = receipts.cropBackground(pendingBackground, left, top, width, height);
+                database.setPreference("backgroundImage", token);
+                pendingBackground = null;
+                send("backgroundImage", token);
+                sendSnapshot();
+            }, "无法保存背景图片");
+        }
 
         @JavascriptInterface public boolean notifyBudget(String title, String body) {
             return showNotification(title, body);
@@ -442,10 +459,8 @@ public final class MainActivity extends Activity {
             }, "无法读取这张小票图片。");
         } else if (requestCode == PICK_BACKGROUND) {
             runTask(() -> {
-                String token = receipts.importImage(uri);
-                database.setPreference("backgroundImage", token);
-                send("backgroundImage", token);
-                sendSnapshot();
+                pendingBackground = receipts.importImage(uri);
+                send("backgroundSource", pendingBackground);
             }, "无法读取这张背景图片。");
         }
     }

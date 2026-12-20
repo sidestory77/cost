@@ -9,7 +9,9 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'DM Sans','Noto Sans SC',sans-serif;min-height:100vh;position:relative}
 body:before{content:'';position:fixed;inset:0;z-index:-1;background-image:var(--user-bg);background-size:cover;background-position:center;opacity:0;transition:opacity .2s}
-body.has-user-background:before{opacity:.16}
+body.has-user-background:before{opacity:.68}
+body.has-user-background{--panel:rgba(255,255,255,.66)}
+body.has-user-background :is(.hero,.category-list,.tx,.metric,.chart-card,.settings-group,.account-card,.batch-panel,.tx-search,.report-range-nav){background:var(--panel);backdrop-filter:blur(4px)}
 .app{position:relative}
 body.style-cute{--paper:#fff9fb;--accent:#df6f8b;--accent-soft:#fff0f4;--line:#f0dfe5;--ink:#392b31;--muted:#9b7c87;--radius-card:21px;--radius-control:16px}
 body.style-editorial{--paper:#f8f5f0;--accent:#8a5a3b;--accent-soft:#f2e8df;--line:#e7ddd3;--ink:#302923;--muted:#8c8178;--radius-card:12px;--radius-control:9px}
@@ -29,7 +31,7 @@ button{border:0;cursor:pointer}
 .monthbar{margin:4px 4px 14px}
 .eyebrow{font-size:10px;color:var(--muted);letter-spacing:1.5px}
 .month-label{font-size:22px;font-weight:600}
-.hero{padding:16px 18px 13px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);color:var(--ink)}
+.hero{padding:16px 18px 13px;background:color-mix(in srgb, var(--card) 82%, transparent);border:1px solid color-mix(in srgb, var(--line) 82%, transparent);border-radius:var(--radius-card);color:var(--ink);backdrop-filter:blur(10px)}
 .hero-head{display:flex;align-items:flex-start;flex-wrap:wrap;justify-content:space-between}
 .hero-title{font-size:12px;color:var(--muted)}
 .hero-net{font-size:32px;font-weight:650;margin:2px 0 10px;letter-spacing:-.7px;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -49,8 +51,10 @@ button{border:0;cursor:pointer}
 .action:first-child{background:#f3f4f6;color:#343941}
 .section-title{font-size:16px;font-weight:650;letter-spacing:.1px}
 .text-btn{font-size:12px;background:none;color:var(--accent);padding:8px}
+.arrow{display:inline-block;font-size:20px;line-height:0.8;vertical-align:-1px;font-weight:400}
+.icon-btn.arrow-btn{font-size:24px}
 .cat-amount,.text-btn,.setting-row span{font-size:13px}
-.category-list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);padding:5px 14px}
+.category-list{background:color-mix(in srgb, var(--card) 78%, transparent);border:1px solid color-mix(in srgb, var(--line) 82%, transparent);border-radius:var(--radius-card);padding:5px 14px;backdrop-filter:blur(8px)}
 .category-list>.empty{padding:17px 12px;background:transparent;border-radius:12px}
 .home-account-head,.home-category-head{margin:20px 4px 10px}
 #homeAccounts .account-card{border:1px solid #eceee8}
@@ -70,6 +74,13 @@ button{border:0;cursor:pointer}
 .subhead{display:flex;align-items:center;gap:12px;margin:5px 2px 18px}
 .subhead h1{font-size:23px;margin:0;font-weight:600}
 .filters,.period-tabs{display:flex;gap:7px;overflow:auto;padding-bottom:13px}
+.search-row{display:flex;gap:8px;margin-bottom:10px}
+.search-row .tx-search{flex:1;min-width:0;margin:0}
+#transactionDates{flex:none;border-radius:14px;color:var(--accent);background:var(--accent-soft);font-size:13px;padding:0 12px}
+#transactionDates.active{color:white;background:var(--accent)}
+#transactionRange:not([hidden]){display:flex;align-items:center;width:fit-content;background:var(--accent-soft);border-radius:12px;color:var(--accent);margin-bottom:10px}
+#transactionRange button{background:none;padding:0 12px;height:40px;font-size:13px}
+#transactionRange #clearDateFilter{font-size:21px;width:40px;padding:0}
 .chip,.period-tabs button{white-space:nowrap;border-radius:99px;background:#fff;padding:8px 12px;font-size:12px;color:#68746e}
 .chip.active,.period-tabs button.active{background:var(--accent);color:#fff}
 #transactions .subhead{justify-content:space-between;margin-bottom:12px}
@@ -101,7 +112,7 @@ button{border:0;cursor:pointer}
 body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(--accent)}
 @media(max-width:380px){.batch-summary{gap:3px}.batch-summary button,.toolbar button{font-size:11px;padding-left:6px;padding-right:6px}#selectHint{font-size:12px}}
 .transactions{display:grid;gap:8px}
-.tx{background:var(--card);border-radius:var(--radius-card);padding:12px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
+.tx{background:color-mix(in srgb, var(--card) 78%, transparent);border-radius:var(--radius-card);padding:12px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;backdrop-filter:blur(8px)}
 .tx-name{font-size:13px;font-weight:600}
 .tx-detail,.tx-date{font-size:10px;color:var(--muted);margin-top:4px}
 .tx-extra{font-size:11px;color:#626b78;margin-top:5px;line-height:1.5}
@@ -111,16 +122,18 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .tx-badge{font-size:9px;color:var(--orange);background:#fbf0e5;padding:3px 6px;border-radius:8px;display:inline-block;margin-top:4px}
 .empty{padding:40px 18px;text-align:center;color:var(--muted);background:#fff;border-radius:20px}
 .metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.metric,.chart-card,.settings-group{background:var(--card);border-radius:var(--radius-card);padding:15px;margin:10px 0}
+.metric,.chart-card,.settings-group{background:color-mix(in srgb, var(--card) 78%, transparent);border-radius:var(--radius-card);padding:15px;margin:10px 0;backdrop-filter:blur(8px)}
 .metric span{color:var(--muted);font-size:11px}
 .metric b{display:block;font-size:20px;margin-top:5px}
 .chart-card h3{font-size:14px;margin:0 0 12px}
 .chart{width:100%;height:145px}
+.report-range-nav{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;border-radius:14px}
+.range-button{flex:1;min-width:0;background:var(--accent-soft);border-radius:12px;font-size:clamp(12px,3.6vw,14px);color:var(--accent);padding:0 2px;min-height:44px;font-weight:600}
 .legend{font-size:10px;color:var(--muted)}
 .setting-row{width:100%;background:none;display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
 .setting-row:last-child{border:0}
 .danger{color:var(--red)}
-.account-card{display:flex;justify-content:space-between;background:var(--card);border-radius:var(--radius-card);padding:14px;margin:8px 0;font-size:13px}
+.account-card{display:flex;justify-content:space-between;background:color-mix(in srgb, var(--card) 78%, transparent);border-radius:var(--radius-card);padding:14px;margin:8px 0;font-size:13px;backdrop-filter:blur(8px)}
 .modal-backdrop{position:fixed;inset:0;background:#20212466;z-index:30;display:none;align-items:flex-end;justify-content:center}
 .modal-backdrop.show{display:flex}
 .sheet{background:var(--paper);width:min(600px,100%);max-height:90vh;overflow:auto;border-radius:25px 25px 0 0;padding:19px 19px max(20px,env(safe-area-inset-bottom))}
@@ -160,6 +173,11 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .appearance-background{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
 .appearance-background b,.appearance-background span{display:block}.appearance-background span{font-size:11px;color:var(--muted);margin-top:3px}
 .appearance-background .text-btn{grid-column:1 / -1;justify-self:start;padding:4px 0}
+.crop-preview{position:relative;width:100%;height:300px;overflow:hidden;border-radius:16px;background:#e9ebef;margin:10px 0;touch-action:none}
+.crop-preview img{position:absolute;left:50%;top:50%;max-width:none;transform-origin:center;user-select:none;pointer-events:none}
+.crop-window{position:absolute;left:50%;top:50%;height:92%;aspect-ratio:9 / 16;transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 0 0 999px #1118;pointer-events:none;border-radius:12px}
+.crop-help{font-size:11px;color:var(--muted);line-height:1.5}
+.crop-controls{display:flex;gap:8px;align-items:center}.crop-controls input{flex:1}
 
 body{font-variant-numeric:tabular-nums}
 body:has(.modal-backdrop.show){overflow:hidden}
@@ -177,9 +195,11 @@ button:disabled{opacity:.6}
 button.category-row,button.account-card{width:100%;text-align:left}
 button.category-row{background:none}
 #categoryBudgetsHome .category-row{grid-template-columns:1fr auto}
-#customRange{display:flex;gap:6px}
-#customRange input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:7px;font-size:12px}
-#reportRange{font-size:13px}
+.setting-row{align-items:center}
+.setting-row .arrow,.arrow{font-size:26px;vertical-align:-2px;line-height:.75}
+.section-head .arrow{font-size:19px}
+.chip.arrow-btn,.icon-btn.arrow-btn{flex:none;width:42px;height:44px;font-size:32px;padding:0;line-height:1;background:transparent;color:var(--ink)}
+.chip.arrow-btn:disabled{visibility:hidden}
 .legend,.chart-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
 .legend{justify-content:flex-start;gap:14px;margin-bottom:8px}
 .legend span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px;background:var(--orange)}
@@ -205,16 +225,23 @@ button.category-row{background:none}
 <div class="stat"><span data-key="income">收入</span><b id="incomeAmount">¥0.00</b></div>
 <div class="stat"><span data-key="expense">支出</span><b id="expenseAmount">¥0.00</b></div></div><div class="budgetline"><div class="budget-head"><span data-key="budgetUse">月预算使用</span><span id="budgetCaption">未设置预算</span></div><div class="progress"><i id="budgetProgress"></i></div></div></div>
 <div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button></div>
-<div class="section-head"><div class="section-title" data-key="categories">分类消费</div><button class="text-btn" onclick="navigate('reports')">查看报表 ↗</button></div><div class="category-list" id="categoryRanking"></div>
+<div class="section-head"><div class="section-title" data-key="categories">分类消费</div><button class="text-btn" onclick="navigate('reports')">查看报表 <span class="arrow">↗</span></button></div><div class="category-list" id="categoryRanking"></div>
 <div class="section-head home-account-head"><div class="section-title" data-key="accounts">账户</div><button class="text-btn" onclick="navigate('settings')">管理</button></div><div id="homeAccounts"></div>
 <div class="section-head home-category-head"><div class="section-title">分类预算</div></div><div class="category-list" id="categoryBudgetsHome"></div>
 </section>
 <section class="screen" id="transactions">
     <div class="subhead"><h1 data-key="transactions">交易记录</h1><button class="text-btn" onclick="openImport()">导入</button></div>
+    <div class="search-row">
     <div class="tx-search" role="search">
         <span class="search-icon" aria-hidden="true"></span>
         <input type="search" id="txSearch" autocomplete="off" enterkeyhint="search" aria-label="搜索交易" aria-controls="transactionList">
         <button id="clearSearch" aria-label="清空搜索" onclick="clearSearch()" hidden>×</button>
+    </div>
+    <button id="transactionDates" aria-haspopup="dialog" onclick="openTransactionDates()">交易时间</button>
+    </div>
+    <div id="transactionRange" hidden>
+        <button id="transactionRangeLabel" onclick="openTransactionDates()"></button>
+        <button id="clearDateFilter" onclick="clearTransactionDates()">×</button>
     </div>
     <div class="filters" id="filters"></div>
     <div class="batch-panel">
@@ -234,7 +261,15 @@ button.category-row{background:none}
     <div class="transactions" id="transactionList"></div>
     <button class="secondary-btn" id="moreTransactions" onclick="showMoreTransactions()" hidden></button>
 </section>
-<section class="screen" id="reports"><div class="subhead"><button class="icon-btn" onclick="navigate('home')">‹</button><h1 data-key="reports">收支报表</h1></div><div class="period-tabs" id="periodTabs"></div><div id="customRange" style="display:none"><input id="fromDate" type="date"><input id="toDate" type="date"><button class="chip" onclick="loadReport()">应用</button></div><div style="display:flex;justify-content:space-between;margin:8px"><button class="chip" onclick="shiftReport(-1)">‹</button><span id="reportRange"></span><button class="chip" onclick="shiftReport(1)">›</button></div><div class="metric-grid" id="reportMetrics"></div>
+<section class="screen" id="reports">
+    <div class="subhead"><button class="icon-btn arrow-btn" onclick="navigate('home')">‹</button><h1 data-key="reports">收支报表</h1></div>
+    <div class="period-tabs" id="periodTabs"></div>
+    <div class="report-range-nav">
+        <button class="chip arrow-btn" onclick="shiftReport(-1)">‹</button>
+        <button id="reportRange" class="range-button" aria-haspopup="dialog" onclick="openReportDates()"></button>
+        <button class="chip arrow-btn" onclick="shiftReport(1)">›</button>
+    </div>
+    <div class="metric-grid" id="reportMetrics"></div>
 <div class="chart-card"><h3 data-key="收支趋势">收支趋势</h3><div id="trendChart"></div></div>
 <div class="chart-card"><h3>分类消费</h3><div id="reportCategories"></div></div>
 <div class="chart-card" id="categoryTransactionCard" style="display:none"><h3 id="categoryTransactionTitle">分类交易</h3><div class="transactions" id="categoryTransactions"></div></div>
@@ -243,18 +278,18 @@ button.category-row{background:none}
 <div class="section-head"><div class="section-title">账户</div><button class="text-btn" onclick="openAccount()">＋ 添加账户</button></div><div id="accountSettings"></div>
 <div class="settings-group">
 <button class="setting-row" onclick="openBudget()">月度预算 <span id="settingsBudget">›</span></button>
-<button class="setting-row" onclick="openCategoryBudgets()">分类预算 <span>›</span></button>
-<button class="setting-row" onclick="openCategory()">分类管理 <span>›</span></button>
+<button class="setting-row" onclick="openCategoryBudgets()">分类预算 <span class="arrow">›</span></button>
+<button class="setting-row" onclick="openCategory()">分类管理 <span class="arrow">›</span></button>
 <button class="setting-row" onclick="toggleLanguage()">界面语言 <span id="languageValue">中文</span></button></div>
 <div class="settings-group">
-<button class="setting-row" onclick="openAppearance()">外观与背景 <span id="appearanceValue">简约蓝 ›</span></button>
+<button class="setting-row" onclick="openAppearance()">外观与背景 <span id="appearanceValue">简约蓝 <span class="arrow">›</span></span></button>
 </div>
 <div class="settings-group">
 <button class="setting-row" onclick="showErrors()">导入错误 <span id="errorCount">0</span></button>
-<button class="setting-row" onclick="showPendingAccounts()">账户待确认 <span>›</span></button></div>
+<button class="setting-row" onclick="showPendingAccounts()">账户待确认 <span class="arrow">›</span></button></div>
 <div class="settings-group">
-<button class="setting-row danger" onclick="clearFlow()">只清空交易 <span>›</span></button>
-<button class="setting-row danger" onclick="resetFlow()">恢复初始设置 <span>›</span></button></div><p class="settings-note" data-key="privacy">所有记账数据仅保存在本机，不使用网络服务或遥测。</p>
+<button class="setting-row danger" onclick="clearFlow()">只清空交易 <span class="arrow">›</span></button>
+<button class="setting-row danger" onclick="resetFlow()">恢复初始设置 <span class="arrow">›</span></button></div><p class="settings-note" data-key="privacy">所有记账数据仅保存在本机，不使用网络服务或遥测。</p>
 </section>
 </main></div>
 <nav class="nav"><button class="active" data-page="home" onclick="navigate('home')"><b>⌂</b><span data-key="首页">首页</span></button><button data-page="transactions" onclick="navigate('transactions')"><b>≡</b><span data-key="交易">交易</span></button><button data-page="reports" onclick="navigate('reports')"><b>◌</b><span data-key="报表">报表</span></button>

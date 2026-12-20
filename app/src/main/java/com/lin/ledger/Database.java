@@ -117,6 +117,8 @@ public final class Database extends SQLiteOpenHelper {
 
     Set<String> receiptTokens() {
         Set<String> tokens = new HashSet<>();
+        String background = pref("backgroundImage", "");
+        if (!background.isEmpty()) tokens.add(background);
         try (Cursor cursor = getReadableDatabase().rawQuery("SELECT DISTINCT receipt_uri FROM transactions WHERE receipt_uri<>''", null)) {
             while (cursor.moveToNext()) tokens.add(cursor.getString(0));
         }

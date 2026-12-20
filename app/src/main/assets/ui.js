@@ -35,7 +35,7 @@
         '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。': 'Your data stays on this device. You can add accounts, budgets, or import a bill later.',
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
-        '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection',
+        '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
         '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '选择风格': 'Choose style', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image'
     };
 
@@ -60,9 +60,11 @@
     const deleted = [];
     let state = {transactions: [], accounts: [], categories: [], errors: [], prefs: {language: 'zh'}};
     let page = 'home', filter = '全部', period = 'month', periodOffset = 0, reportDrillCategory = '';
-    let pendingDelete = null, restoring = false, importing = false, imageTarget = null, toastTimer;
+    let pendingDelete = null, restoring = false, importing = false, imageTarget = null, toastTimer, backgroundDraft = '';
     let currentReport = '';
     let txQuery = '', choosing = false, visibleTransactions = 100, pendingBulk = null, bulkSubmitting = false, bulkField = '', searchComposing = false;
+    let transactionFrom = '', transactionTo = '';
+    let customReportRange = null;
     const el = id => document.getElementById(id);
     const currentLanguage = () => state.prefs.language === 'en';
     const pick = (zh, en) => currentLanguage() ? en : zh;
@@ -91,12 +93,17 @@
         el('sheet').scrollTop = 0;
     }
     window.closeModal = function () {
-        if (importing || (el('saveEntryButton') && el('saveEntryButton').disabled)) return;
+        if (importing || el('saveEntryButton')?.disabled || el('cropSave')?.dataset.saving) return;
         if (el('confirmImport')) native('cancelImport');
         const hasReceipt = !!el('receiptRef');
+        const cancelCrop = !!backgroundDraft;
+        if (cancelCrop) {
+            backgroundDraft = '';
+            native('cancelBackgroundCrop');
+        }
         el('modal').className = 'modal-backdrop';
         el('sheet').innerHTML = '';
-        if (hasReceipt) updateReceiptRetention();
+        if (hasReceipt || cancelCrop) updateReceiptRetention();
     };
     function updateLanguage() {
         document.documentElement.lang = pick('zh-CN', 'en');
@@ -104,7 +111,7 @@
         document.querySelectorAll('[data-key]').forEach(element => {
             element.textContent = trText(labels[element.dataset.key] || element.dataset.key);
         });
-        document.querySelectorAll('.section-title:not([data-key]),.eyebrow,.chart-card h3:not([id]):not([data-key]),.top button,.section-head button,.subhead button,.toolbar button,#customRange button,.setting-row').forEach(element => {
+        document.querySelectorAll('.section-title:not([data-key]),.eyebrow,.chart-card h3:not([id]):not([data-key]),.top button,.section-head button,.subhead button,.toolbar button,.setting-row').forEach(element => {
             const node = Array.from(element.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
             if (!node) return;
             if (!element.dataset.label) element.dataset.label = node.textContent.trim();
@@ -136,6 +143,61 @@
             '<div class="appearance-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div><button class="secondary-btn" onclick="chooseBackground()">' + trText('导入背景图片') + '</button>' +
             (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>');
     };
+    function showBackgroundCrop(token) {
+        backgroundDraft = token;
+        show('<div class="sheet-head"><h2>' + pick('裁切背景图片', 'Crop background') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+            '<p class="crop-help">' + pick('拖动图片调整位置，使用滑块缩放，框内区域会作为背景。', 'Drag to position and use the slider to zoom. The framed area becomes the background.') + '</p>' +
+            '<div class="crop-preview" id="cropPreview"><img id="cropImage" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(token) + '"><div class="crop-window"></div></div>' +
+            '<div class="crop-controls"><span>−</span><input id="cropZoom" type="range" min="1" max="2.5" step="0.01" value="1"><span>＋</span></div>' +
+            '<button class="save-btn" id="cropSave" disabled>' + pick('使用此裁切', 'Use this crop') + '</button>');
+        const image = el('cropImage');
+        const preview = el('cropPreview');
+        const frame = preview.querySelector('.crop-window');
+        const save = el('cropSave');
+        const zoom = el('cropZoom');
+        const ratio = window.innerWidth / window.innerHeight;
+        const height = Math.min(preview.clientHeight * .92, preview.clientWidth * .92 / ratio);
+        frame.style.width = height * ratio + 'px';
+        frame.style.height = height + 'px';
+        let offsetX = 0, offsetY = 0, startX, startY, pointer;
+        function renderCrop() {
+            if (!image.naturalWidth) return;
+            const bounds = frame.getBoundingClientRect();
+            const scale = Math.max(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight) * Number(zoom.value);
+            const limitX = (image.naturalWidth * scale - bounds.width) / 2;
+            const limitY = (image.naturalHeight * scale - bounds.height) / 2;
+            offsetX = Math.max(-limitX, Math.min(limitX, offsetX));
+            offsetY = Math.max(-limitY, Math.min(limitY, offsetY));
+            image.style.transform = 'translate(calc(-50% + ' + offsetX + 'px), calc(-50% + ' + offsetY + 'px)) scale(' + scale + ')';
+        }
+        image.onload = () => { renderCrop(); save.disabled = false; };
+        image.onerror = () => toast(pick('无法读取背景图片，请重新选择', 'Could not open this image'), true);
+        zoom.oninput = renderCrop;
+        preview.onpointerdown = event => {
+            if (!event.isPrimary) return;
+            pointer = event.pointerId;
+            startX = event.clientX - offsetX;
+            startY = event.clientY - offsetY;
+            preview.setPointerCapture(pointer);
+        };
+        preview.onpointermove = event => {
+            if (pointer !== event.pointerId) return;
+            offsetX = event.clientX - startX;
+            offsetY = event.clientY - startY;
+            renderCrop();
+        };
+        preview.onlostpointercapture = () => { pointer = null; };
+        save.onclick = () => {
+            const box = frame.getBoundingClientRect(), rect = image.getBoundingClientRect();
+            const width = Math.min(1, box.width / rect.width), height = Math.min(1, box.height / rect.height);
+            const left = Math.min(1 - width, Math.max(0, (box.left - rect.left) / rect.width));
+            const top = Math.min(1 - height, Math.max(0, (box.top - rect.top) / rect.height));
+            save.disabled = true;
+            save.dataset.saving = '1';
+            native('saveBackgroundCrop', left, top, width, height);
+        };
+        updateReceiptRetention();
+    }
     window.setAppearance = function (key) {
         if (!appearanceNames[key]) return;
         state.prefs.appearance = key;
@@ -183,7 +245,7 @@
         const bar = max && width ? '<div class="barline"><i style="width:' + width + '%"></i></div>' : '';
         return '<button class="category-row" data-category="' + esc(name) + '" onclick="categoryDrill(this.dataset.category)">' +
             '<span class="cat-icon">' + (icons[name] || '◈') + '</span><div class="cat-name">' + esc(trText(name)) + bar +
-            '</div><div class="cat-amount">' + money(amount) + ' ›</div></button>';
+            '</div><div class="cat-amount">' + money(amount) + ' <span class="arrow">›</span></div></button>';
     }
     function home() {
         const {expense, income, categories} = monthTotals();
@@ -208,9 +270,9 @@
     }
     function settings() {
         el('accountSettings').innerHTML = accountCards();
-        el('settingsBudget').textContent = state.totalBudget ? money(state.totalBudget) + ' ›' : '›';
-        el('errorCount').textContent = state.errors.length + ' ›';
-        el('appearanceValue').textContent = trText(appearanceNames[state.prefs.appearance || 'simple']) + ' ›';
+        el('settingsBudget').innerHTML = state.totalBudget ? money(state.totalBudget) + ' <span class="arrow">›</span>' : '<span class="arrow">›</span>';
+        el('errorCount').innerHTML = state.errors.length + ' <span class="arrow">›</span>';
+        el('appearanceValue').innerHTML = trText(appearanceNames[state.prefs.appearance || 'simple']) + ' <span class="arrow">›</span>';
     }
     function render() {
         applyAppearance();
@@ -374,6 +436,7 @@
         if (!window.Ledger || !Ledger.keepReceipts) return;
         const retained = state.transactions.concat(deleted, pendingDelete).filter(Boolean).map(item => item.receiptUri).filter(Boolean);
         if (state.prefs.backgroundImage) retained.push(state.prefs.backgroundImage);
+        if (backgroundDraft) retained.push(backgroundDraft);
         if (el('receiptRef') && el('receiptRef').value) retained.push(el('receiptRef').value);
         native('keepReceipts', JSON.stringify(retained));
     }
@@ -432,6 +495,9 @@
         return words.every(word => fields.some(value => value.includes(word)));
     }
     function matchesFilter(row) {
+        const rowDate = String(row.date || '').slice(0, 10);
+        if (transactionFrom && rowDate < transactionFrom) return false;
+        if (transactionTo && rowDate > transactionTo) return false;
         if (filter === '全部') return true;
         if (filter === '待确认') return ['待确认','账户待确认'].includes(row.status);
         if (filter === '待完善') return !row.complete || row.status === '待完善';
@@ -441,11 +507,17 @@
     function matchesTransaction(row) { return matchesFilter(row) && matchesSearch(row); }
     function renderTransactions() {
         const filters = ['全部','待确认','账户待确认','待完善','支出','收入','收入待确认','退款','资金往来','账户转账'];
+        const hasDates = !!(transactionFrom || transactionTo);
+        el('transactionDates').classList.toggle('active', hasDates);
+        el('transactionDates').textContent = pick('交易时间', 'Dates');
+        el('transactionRange').hidden = !hasDates;
+        el('transactionRangeLabel').textContent = (transactionFrom || pick('不限', 'Any')) + ' — ' + (transactionTo || pick('不限', 'Any'));
+        el('clearDateFilter').setAttribute('aria-label', trText('清除日期范围'));
         el('filters').innerHTML = filters.map(name => '<button class="chip ' + (filter === name ? 'active' : '') +
             '" data-filter="' + esc(name) + '" onclick="setFilter(this.dataset.filter)">' + trText(name) + '</button>').join('');
         if (el('txSearch').value !== txQuery) el('txSearch').value = txQuery;
-        el('txSearch').placeholder = trText('搜索交易对方、商品、备注、分类、账户或金额');
-        el('txSearch').setAttribute('aria-label', trText('搜索交易'));
+        el('txSearch').placeholder = trText('搜索交易');
+        el('txSearch').setAttribute('aria-label', trText('搜索交易对方、商品、备注、分类、账户或金额'));
         el('clearSearch').setAttribute('aria-label', trText('清空搜索'));
         el('clearSearch').hidden = !txQuery;
         const rows = bulkSearchRows();
@@ -455,7 +527,7 @@
         el('transactionList').classList.toggle('choosing', choosing);
         const display = rows.slice(0, visibleTransactions);
         el('transactionList').innerHTML = display.map(row => txCard(row, choosing)).join('') ||
-            '<div class="empty">' + trText(txQuery || filter !== '全部' ? '没有符合条件的交易' : '没有交易记录') + '</div>';
+            '<div class="empty">' + trText(txQuery || hasDates || filter !== '全部' ? '没有符合条件的交易' : '没有交易记录') + '</div>';
         el('moreTransactions').hidden = rows.length <= display.length;
         el('moreTransactions').textContent = trText('显示更多') + ' · ' + (rows.length - display.length);
         el('bulkToolbar').hidden = !choosing;
@@ -478,6 +550,45 @@
                 (linkedRefunds ? ' · ' + linkedRefunds + ' ' + trText('笔已关联退款需单独编辑') : '') +
                 (hasTransfer ? ' · ' + trText('账户转账可改类型或删除，改分类和账户前请取消勾选。') : '');
     }
+    function dateSheet(title, from, to, apply, optional = false) {
+        function field(id, label, value) {
+            return '<div class="field"><label for="' + id + '">' + trText(label) + '</label>' +
+                '<input id="' + id + '" type="date" max="9999-12-31" value="' + value + '"></div>';
+        }
+        show(sheetHeader(title) + field('fromDate', '开始日期', from) + field('toDate', '结束日期', to) +
+            '<div role="alert" class="danger" id="dateError"></div>' +
+            '<button class="save-btn" id="applyDates">' + trText('应用日期范围') + '</button>' +
+            (optional ? '<button class="secondary-btn" onclick="clearTransactionDates()">' + trText('清除日期范围') + '</button>' : ''));
+        const error = el('dateError');
+        el('fromDate').oninput = el('toDate').oninput = () => { error.textContent = ''; };
+        el('applyDates').onclick = () => {
+            const start = el('fromDate').value, end = el('toDate').value;
+            if (!el('fromDate').validity.valid || !el('toDate').validity.valid || (!optional && (!start || !end))) {
+                error.textContent = pick('请选择有效的开始和结束日期', 'Choose valid start and end dates');
+                return;
+            }
+            if (start && end && start > end) {
+                error.textContent = pick('结束日期不能早于开始日期', 'End date cannot be before start date');
+                return;
+            }
+            closeModal();
+            apply(start, end);
+        };
+    }
+    function setTransactionDates(from, to) {
+        transactionFrom = from;
+        transactionTo = to;
+        visibleTransactions = 100;
+        selection.clear();
+        renderTransactions();
+    }
+    window.openTransactionDates = function () {
+        dateSheet(trText('交易时间'), transactionFrom, transactionTo, setTransactionDates, true);
+    };
+    window.clearTransactionDates = function () {
+        closeModal();
+        setTransactionDates('', '');
+    };
     window.setFilter = function (value) {
         filter = value;
         selection.clear();
@@ -633,6 +744,7 @@
         native('saveBatch', JSON.stringify(Object.assign({}, pendingBulk, pendingBulk.options)));
     };
     window.showPendingAccounts = function () {
+        transactionFrom = transactionTo = txQuery = '';
         filter = '账户待确认';
         navigate('transactions');
     };
@@ -641,10 +753,10 @@
         document.getElementById('periodTabs').innerHTML = values.map(function (item) {
             return '<button class="' + (period === item[0] ? 'active' : '') + '" onclick="setPeriod(\'' + item[0] + '\')">' + (currentLanguage() ? item[2] : item[1]) + '</button>';
         }).join('');
-        document.getElementById('customRange').style.display = period === 'custom' ? 'flex' : 'none';
     };
 
     window.setPeriod = function (value) {
+        if (value === 'custom') return openReportDates();
         period = value;
         periodOffset = 0;
 
@@ -652,7 +764,7 @@
     };
 
     function localDate(date) {
-        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+        return String(date.getFullYear()).padStart(4, '0') + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
     }
 
     window.range = function () {
@@ -679,17 +791,16 @@
             date.setFullYear(date.getFullYear() + 1);
             end = localDate(date);
         } else {
-            start = document.getElementById('fromDate').value || monthStart();
-            end = document.getElementById('toDate').value || today();
+            return customReportRange;
         }
-        return [start, end];
+        return [start, shiftDay(end, -1)];
     };
 
-    window.reportEndExclusive = function (end) {
-        const date = new Date(end + 'T12:00:00');
-        date.setDate(date.getDate() + 1);
+    function shiftDay(value, days) {
+        const date = new Date(value + 'T12:00:00');
+        date.setDate(date.getDate() + days);
         return localDate(date);
-    };
+    }
 
     window.shiftReport = function (step) {
         periodOffset += step;
@@ -698,15 +809,23 @@
     window.loadReport = function () {
         periods();
         const [start, end] = range();
-        const until = period === 'custom' ? reportEndExclusive(end) : end;
+        // The picker includes both dates. SQLite compares against the next day's midnight.
+        const until = shiftDay(end, 1);
         if (start >= until) return toast(pick('请检查日期范围', 'Check the date range'), true);
-        const last = new Date(until + 'T12:00:00');
-        last.setDate(last.getDate() - 1);
-        el('reportRange').textContent = start + ' — ' + localDate(last);
-        el('reportRange').parentElement.querySelectorAll('button').forEach(button => { button.disabled = period === 'custom'; });
+        el('reportRange').textContent = start + ' — ' + end;
+        document.querySelectorAll('.report-range-nav .arrow-btn').forEach(button => { button.disabled = period === 'custom'; });
         currentReport = JSON.stringify([start, until, reportDrillCategory]);
         if (window.Ledger) native('report', start, until, reportDrillCategory);
         else renderReport({from: start, to: until, categories: [], daily: [], expense: 0, income: 0});
+    };
+    window.openReportDates = function () {
+        const [start, end] = range();
+        dateSheet(pick('报表日期范围', 'Report dates'), start, end, (from, to) => {
+            customReportRange = [from, to];
+            period = 'custom';
+            periodOffset = 0;
+            loadReport();
+        });
     };
     window.categoryDrill = function (name) {
         if (page !== 'reports') {
@@ -755,7 +874,7 @@
             [trText('账户余额'), state.accounts.some(a => a.balance != null) ? money(data.balance) : pick('未设置', 'Not set')]
         ];
         el('reportMetrics').innerHTML = metrics.map(([label, value]) => '<div class="metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>').join('');
-        el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()">‹ ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
+        el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()"><span class="arrow">‹</span> ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
         el('reportCategories').parentElement.hidden = detail;
         el('reportCategories').innerHTML = data.categories.map(item => categoryRow(item.name, item.amount)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
         el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
@@ -946,6 +1065,8 @@
         const reset = next.prefs.onboarded === '0' && state.prefs.onboarded === '1';
         state = next;
         if (reset) {
+            transactionFrom = transactionTo = txQuery = '';
+            customReportRange = null;
             Object.keys(localStorage).filter(key => key.startsWith('budget-alert-')).forEach(key => localStorage.removeItem(key));
             period = 'month';
             periodOffset = 0;
@@ -1041,11 +1162,19 @@
                 break;
             case 'backgroundImage':
                 state.prefs.backgroundImage = value;
+                backgroundDraft = '';
                 applyAppearance();
                 openAppearance();
                 settings();
                 break;
+            case 'backgroundSource':
+                showBackgroundCrop(value);
+                break;
             case 'error':
+                if (el('cropSave')?.dataset.saving) {
+                    delete el('cropSave').dataset.saving;
+                    el('cropSave').disabled = false;
+                }
                 if (bulkSubmitting) {
                     bulkSubmitting = false;
                     el('bulkToolbar').querySelectorAll('button').forEach(button => { button.disabled = false; });
