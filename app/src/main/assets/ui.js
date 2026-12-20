@@ -36,7 +36,7 @@
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
-        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '选择风格': 'Choose style', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image'
+        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image'
     };
 
     const labels = {
@@ -119,12 +119,13 @@
         });
         el('languageValue').textContent = pick('中文', 'English');
     }
-    const appearanceNames = {simple: '简约蓝', cute: '可爱粉', editorial: '编辑部棕'};
+    const appearanceNames = {
+        simple: '简约蓝', cute: '可爱粉', editorial: '编辑部棕',
+        mint: '薄荷绿', sunshine: '晴空黄', cherry: '樱桃红', graphite: '石墨灰'
+    };
     function applyAppearance() {
         const appearance = state.prefs.appearance || 'simple';
-        document.body.classList.remove('style-cute', 'style-editorial');
-        if (appearance === 'cute') document.body.classList.add('style-cute');
-        if (appearance === 'editorial') document.body.classList.add('style-editorial');
+        document.body.dataset.appearance = appearanceNames[appearance] ? appearance : 'simple';
         const token = state.prefs.backgroundImage || '';
         if (token) {
             document.documentElement.style.setProperty('--user-bg', "url('https://appassets.androidplatform.net/receipt/" + encodeURIComponent(token) + "')");

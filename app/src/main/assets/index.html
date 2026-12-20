@@ -9,20 +9,25 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'DM Sans','Noto Sans SC',sans-serif;min-height:100vh;position:relative}
 body:before{content:'';position:fixed;inset:0;z-index:-1;background-image:var(--user-bg);background-size:cover;background-position:center;opacity:0;transition:opacity .2s}
-body.has-user-background:before{opacity:.68}
-body.has-user-background{--panel:rgba(255,255,255,.66)}
-body.has-user-background :is(.hero,.category-list,.tx,.metric,.chart-card,.settings-group,.account-card,.batch-panel,.tx-search,.report-range-nav){background:var(--panel);backdrop-filter:blur(4px)}
+body.has-user-background:before{opacity:.9}
+body.has-user-background{--panel:rgba(255,255,255,.22)}
+body.has-user-background :is(.hero,.category-list,.tx,.metric,.chart-card,.settings-group,.account-card,.batch-panel,.tx-search,.report-range-nav,.empty,.action){background:var(--panel);backdrop-filter:blur(2px)}
 .app{position:relative}
-body.style-cute{--paper:#fff9fb;--accent:#df6f8b;--accent-soft:#fff0f4;--line:#f0dfe5;--ink:#392b31;--muted:#9b7c87;--radius-card:21px;--radius-control:16px}
-body.style-editorial{--paper:#f8f5f0;--accent:#8a5a3b;--accent-soft:#f2e8df;--line:#e7ddd3;--ink:#302923;--muted:#8c8178;--radius-card:12px;--radius-control:9px}
+body[data-appearance="cute"]{--paper:#fff9fb;--accent:#df6f8b;--accent-soft:#fff0f4;--line:#f0dfe5;--ink:#392b31;--muted:#9b7c87;--radius-card:21px;--radius-control:16px}
+body[data-appearance="editorial"]{--paper:#f8f5f0;--accent:#8a5a3b;--accent-soft:#f2e8df;--line:#e7ddd3;--ink:#302923;--muted:#8c8178;--radius-card:12px;--radius-control:9px}
+body[data-appearance="mint"]{--paper:#f5fbf8;--card:#fafffd;--accent:#2d8c77;--accent-soft:#e0f4ed;--line:#d4ebe3;--ink:#203932;--muted:#719187;--radius-card:14px;--radius-control:11px}
+body[data-appearance="sunshine"]{--paper:#fffdf4;--card:#fffefa;--accent:#c48700;--accent-soft:#fff3c7;--line:#f0e2ad;--ink:#3b3320;--muted:#9a8b5c;--radius-card:13px;--radius-control:10px}
+body[data-appearance="cherry"]{--paper:#fff8f7;--card:#fffdfc;--accent:#c94854;--accent-soft:#ffe6e4;--line:#f1d2d0;--ink:#3d2527;--muted:#9b7778;--radius-card:15px;--radius-control:12px}
+body[data-appearance="graphite"]{--paper:#f7f8fa;--card:#fff;--accent:#566274;--accent-soft:#e9edf2;--line:#dbe1e8;--ink:#202832;--muted:#7b8795;--radius-card:10px;--radius-control:8px}
+body[data-appearance="mint"] :is(.hero,.category-list,.tx,.metric,.chart-card,.account-card){border:1px solid var(--line)}
+body[data-appearance="sunshine"] :is(.hero,.category-list,.tx,.metric,.chart-card,.account-card){border:1px solid var(--line);box-shadow:inset 3px 0 #e7b82c}
+body[data-appearance="cherry"] :is(.hero,.category-list,.tx,.metric,.chart-card,.account-card){border:1px solid var(--line)}
+body[data-appearance="graphite"] .tx{box-shadow:0 2px 8px #35445a0a}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer}
 .app{max-width:600px;margin:auto;min-height:100vh;padding-bottom:100px}
 .top{padding:15px 20px 13px;display:flex;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:.2px}
-.brand-mark{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:#f1f4f8;color:#404854;position:relative}
-.brand-mark:before{content:'';width:15px;height:12px;border:1.5px solid #687384;border-radius:3px}
-.brand-mark:after{content:'';position:absolute;left:15px;top:10px;height:12px;border-left:1.5px solid #687384}
+.brand{display:flex;align-items:center;font-size:18px;font-weight:700;letter-spacing:.2px}
 .brand small{display:none}
 .icon-btn{width:38px;height:38px;border-radius:13px;background:#f3f4f6;color:#50545c;font-size:16px}
 .screen{display:none;padding:8px 18px 30px}
@@ -170,6 +175,10 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .appearance-swatch{width:30px;height:30px;border-radius:10px;border:1px solid #e5e7eb;background:linear-gradient(135deg,#fff 0 55%,#edf3ff 55%)}
 .appearance-cute{background:linear-gradient(135deg,#fff9fb 0 55%,#ffd9e4 55%);border-color:#f0bdca}
 .appearance-editorial{background:linear-gradient(135deg,#f8f5f0 0 55%,#d4b49b 55%);border-color:#c8a58b}
+.appearance-mint{background:linear-gradient(135deg,#f5fbf8 0 55%,#b9e5d8 55%);border-color:#9cd1c1}
+.appearance-sunshine{background:linear-gradient(135deg,#fffdf4 0 55%,#ffe497 55%);border-color:#ebce66}
+.appearance-cherry{background:linear-gradient(135deg,#fff8f7 0 55%,#f1aaa8 55%);border-color:#df8d8b}
+.appearance-graphite{background:linear-gradient(135deg,#f7f8fa 0 55%,#c7d0dc 55%);border-color:#aeb9c7}
 .appearance-background{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
 .appearance-background b,.appearance-background span{display:block}.appearance-background span{font-size:11px;color:var(--muted);margin-top:3px}
 .appearance-background .text-btn{grid-column:1 / -1;justify-self:start;padding:4px 0}
@@ -213,7 +222,7 @@ button.category-row{background:none}
 </style>
 </head>
 <body><div class="app">
-<header class="top"><div class="brand"><span class="brand-mark" aria-hidden="true"></span><span data-key="拾账">拾账</span></div><button class="icon-btn" aria-label="设置" onclick="navigate('settings')">⚙</button>
+<header class="top"><div class="brand"><span data-key="拾账">拾账</span></div><button class="icon-btn" aria-label="设置" onclick="navigate('settings')">⚙</button>
 </header>
 <main>
 <section class="screen active" id="home"><div class="monthbar"><div><div class="eyebrow">本月概览</div><div class="month-label" id="homeMonth"></div></div></div>
