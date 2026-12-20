@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -112,6 +113,26 @@ public final class MainActivity extends Activity {
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, POST_BUDGET_NOTIFICATIONS);
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applySystemBars(boolean night) {
+        runOnUiThread(() -> {
+            if (webView == null || isFinishing()) return;
+            WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), webView);
+            bars.setAppearanceLightStatusBars(!night);
+            bars.setAppearanceLightNavigationBars(!night);
+            int background = night ? Color.rgb(16, 20, 27) : Color.rgb(248, 248, 244);
+            getWindow().getDecorView().setBackgroundColor(background);
+            if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).setBackgroundColor(background);
+            getWindow().setStatusBarColor(background);
+            getWindow().setNavigationBarColor(background);
+            webView.setBackgroundColor(background);
+            if (Build.VERSION.SDK_INT >= 35) {
+                getWindow().setNavigationBarContrastEnforced(false);
+                getWindow().setStatusBarContrastEnforced(false);
+            }
+        });
     }
 
     @Override
@@ -373,6 +394,10 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void setPref(String key, String value) {
             runTask(() -> database.setPreference(key, value));
+        }
+
+        @JavascriptInterface public void setSystemBars(boolean night) {
+            applySystemBars(night);
         }
 
         @JavascriptInterface public void clearTransactions() { runTask(() -> clearData(false)); }

@@ -10,6 +10,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,8 +20,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 public final class Database extends SQLiteOpenHelper {
     private static final String[] DEFAULT_CATEGORIES = {
@@ -31,7 +36,7 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     Database(Context context, String databaseName) {
-        super(context, databaseName, null, 7);
+        super(context, databaseName, null, 8);
     }
 
     @Override
@@ -43,7 +48,13 @@ public final class Database extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE rules(merchant TEXT NOT NULL, product TEXT NOT NULL, category TEXT NOT NULL, PRIMARY KEY(merchant, product))");
         db.execSQL("CREATE TABLE import_errors(id INTEGER PRIMARY KEY AUTOINCREMENT, raw_json TEXT NOT NULL, message TEXT NOT NULL)");
         db.execSQL("CREATE TABLE prefs(key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+        createSplitsTable(db);
         seedInitialData(db);
+    }
+
+    private static void createSplitsTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS transaction_splits(id INTEGER PRIMARY KEY AUTOINCREMENT, transaction_id INTEGER NOT NULL, category TEXT NOT NULL, amount_cents INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_transaction_splits_transaction ON transaction_splits(transaction_id)");
     }
 
     private static void seedInitialData(SQLiteDatabase db) {
@@ -79,6 +90,7 @@ public final class Database extends SQLiteOpenHelper {
         }
         if (oldVersion < 6) db.execSQL("ALTER TABLE transactions ADD COLUMN direction TEXT NOT NULL DEFAULT ''");
         if (oldVersion < 7) db.execSQL("ALTER TABLE transactions ADD COLUMN original_wx_id TEXT NOT NULL DEFAULT ''");
+        if (oldVersion < 8) createSplitsTable(db);
     }
 
     public String pref(String key, String fallback) {
@@ -129,9 +141,6 @@ public final class Database extends SQLiteOpenHelper {
     private static final String JOIN_ORIGINAL = " FROM transactions t LEFT JOIN transactions o " +
             "ON t.kind='退款' AND o.id=t.original_id AND o.kind='支出' ";
     private static final String CATEGORY = "CASE WHEN o.id IS NULL THEN t.category ELSE o.category END";
-    private static final String SPENDING = "(t.kind='支出' OR o.id IS NOT NULL)";
-    private static final String SIGNED_EXPENSE = "CASE WHEN t.kind='支出' THEN t.amount_cents " +
-            "WHEN o.id IS NOT NULL THEN -t.amount_cents ELSE 0 END";
     private static final String STATUS = "CASE WHEN t.kind='退款' AND o.id IS NULL AND t.status='' " +
             "THEN '待确认' ELSE t.status END";
     private static final String TX_COLUMNS = "SELECT t.id,t.wx_id,t.date,t.kind,t.type,t.amount_cents,t.merchant,t.product," +
@@ -167,12 +176,27 @@ public final class Database extends SQLiteOpenHelper {
                 row.put("fallbackKey", cursor.isNull(19) ? "" : cursor.getString(19));
                 row.put("originalWxId", cursor.getString(20));
                 row.put("direction", cursor.isNull(21) ? "" : cursor.getString(21));
+                row.put("splits", splits(db, row.getLong("id")));
                 transactions.put(row);
             }
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
         return transactions;
+    }
+
+    private JSONArray splits(SQLiteDatabase db, long transactionId) throws JSONException {
+        JSONArray result = new JSONArray();
+        try (Cursor cursor = db.rawQuery("SELECT category,amount_cents,note FROM transaction_splits WHERE transaction_id=? ORDER BY id",
+                new String[]{String.valueOf(transactionId)})) {
+            while (cursor.moveToNext()) {
+                result.put(new JSONObject()
+                        .put("category", cursor.getString(0))
+                        .put("amount", cursor.getLong(1) / 100.0)
+                        .put("note", cursor.getString(2)));
+            }
+        }
+        return result;
     }
 
     public String snapshot(String ignoredRange) {
@@ -243,6 +267,7 @@ public final class Database extends SQLiteOpenHelper {
                     .put("appearance", pref("appearance", "simple"))
                     .put("iconSet", pref("iconSet", "line"))
                     .put("panelOpacity", pref("panelOpacity", "75"))
+                    .put("colorMode", pref("colorMode", "auto"))
                     .put("backgroundImage", pref("backgroundImage", "")));
             result.put("rulesCount", scalar(db, "SELECT COUNT(*) FROM rules", null));
             result.put("today", todayChina());
@@ -263,43 +288,69 @@ public final class Database extends SQLiteOpenHelper {
     public JSONObject totals(String from, String to, String category) {
         SQLiteDatabase db = getReadableDatabase();
         String selected = category == null ? "" : category;
-        String where = "WHERE t.date>=? AND t.date<? AND ";
-        String[] args;
-        if (selected.isEmpty()) {
-            // An unknown account affects attribution only. Unconfirmed income has its own kind.
-            where += "(" + SPENDING + " OR (t.kind='收入' AND t.status<>'待确认'))";
-            args = new String[]{from, to};
-        } else {
-            where += SPENDING + " AND " + CATEGORY + "=?";
-            args = new String[]{from, to, selected.equals("待确认") ? "" : selected};
-        }
-        String dailySql = "SELECT substr(t.date,1,10), SUM(" + SIGNED_EXPENSE + ")," +
-                "SUM(CASE WHEN t.kind='收入' THEN t.amount_cents ELSE 0 END)" + JOIN_ORIGINAL + where +
-                " GROUP BY substr(t.date,1,10) ORDER BY 1";
-        String categorySql = "SELECT " + CATEGORY + ",SUM(" + SIGNED_EXPENSE + ")" + JOIN_ORIGINAL + where +
-                " AND " + SPENDING + " GROUP BY 1 ORDER BY 2 DESC,1";
         JSONObject result = new JSONObject();
         try {
             long expense = 0;
             long income = 0;
-            JSONArray daily = new JSONArray();
-            try (Cursor cursor = db.rawQuery(dailySql, args)) {
-                while (cursor.moveToNext()) {
-                    long spent = cursor.getLong(1);
-                    long earned = cursor.getLong(2);
-                    expense += spent;
-                    income += earned;
-                    daily.put(new JSONObject().put("date", cursor.getString(0))
-                            .put("expense", spent / 100.0).put("income", earned / 100.0));
+            Map<String, Long> categoryTotals = new LinkedHashMap<>();
+            Map<String, long[]> dailyTotals = new TreeMap<>();
+            JSONArray selectedRows = new JSONArray();
+            JSONArray rows = transactions(db, "WHERE t.date>=? AND t.date<?", new String[]{from, to});
+            for (int index = 0; index < rows.length(); index++) {
+                JSONObject row = rows.optJSONObject(index);
+                if (row == null) continue;
+                String kind = row.optString("kind");
+                String date = row.optString("date");
+                String day = date.length() >= 10 ? date.substring(0, 10) : date;
+                long amount = moneyCents(row.optDouble("amount"));
+                if (selected.isEmpty() && kind.equals("收入") && !row.optString("status").equals("待确认")) {
+                    income += amount;
+                    dailyTotals.computeIfAbsent(day, ignored -> new long[2])[1] += amount;
+                    continue;
                 }
+
+                JSONArray parts = row.optJSONArray("splits");
+                boolean split = kind.equals("支出") && parts != null && parts.length() > 0;
+                boolean included = false;
+                if (split) {
+                    for (int partIndex = 0; partIndex < parts.length(); partIndex++) {
+                        JSONObject part = parts.optJSONObject(partIndex);
+                        if (part == null) continue;
+                        String name = displayCategory(part.optString("category"));
+                        if (!selected.isEmpty() && !name.equals(displayCategory(selected))) continue;
+                        long partAmount = moneyCents(part.optDouble("amount"));
+                        expense += partAmount;
+                        categoryTotals.merge(name, partAmount, Long::sum);
+                        dailyTotals.computeIfAbsent(day, ignored -> new long[2])[0] += partAmount;
+                        included = true;
+                    }
+                } else if (kind.equals("支出") || (kind.equals("退款") && row.optLong("originalId") > 0)) {
+                    String name = displayCategory(row.optString("category"));
+                    if (selected.isEmpty() || name.equals(displayCategory(selected))) {
+                        long signed = kind.equals("支出") ? amount : -amount;
+                        expense += signed;
+                        categoryTotals.merge(name, signed, Long::sum);
+                        dailyTotals.computeIfAbsent(day, ignored -> new long[2])[0] += signed;
+                        included = true;
+                    }
+                }
+                if (included && !selected.isEmpty()) selectedRows.put(row);
             }
+
+            JSONArray daily = new JSONArray();
+            for (Map.Entry<String, long[]> entry : dailyTotals.entrySet()) {
+                daily.put(new JSONObject().put("date", entry.getKey())
+                        .put("expense", entry.getValue()[0] / 100.0)
+                        .put("income", entry.getValue()[1] / 100.0));
+            }
+            List<Map.Entry<String, Long>> sorted = new ArrayList<>(categoryTotals.entrySet());
+            sorted.sort((left, right) -> {
+                int amountOrder = Long.compare(right.getValue(), left.getValue());
+                return amountOrder != 0 ? amountOrder : left.getKey().compareTo(right.getKey());
+            });
             JSONArray categories = new JSONArray();
-            try (Cursor cursor = db.rawQuery(categorySql, args)) {
-                while (cursor.moveToNext()) {
-                    String name = cursor.getString(0);
-                    categories.put(new JSONObject().put("name", name.isEmpty() ? "待确认" : name)
-                            .put("amount", cursor.getLong(1) / 100.0));
-                }
+            for (Map.Entry<String, Long> entry : sorted) {
+                categories.put(new JSONObject().put("name", entry.getKey()).put("amount", entry.getValue() / 100.0));
             }
             result.put("from", from);
             result.put("to", to);
@@ -310,11 +361,20 @@ public final class Database extends SQLiteOpenHelper {
             result.put("selectedCategory", selected);
             result.put("categories", categories);
             result.put("daily", daily);
-            if (!selected.isEmpty()) result.put("transactions", transactions(db, where, args));
+            if (!selected.isEmpty()) result.put("transactions", selectedRows);
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
         return result;
+    }
+
+    private static String displayCategory(String category) {
+        String value = category == null ? "" : category;
+        return value.isEmpty() ? "待确认" : value;
+    }
+
+    private static long moneyCents(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact();
     }
 
     public JSONObject categorySummary(String month) {
@@ -322,15 +382,20 @@ public final class Database extends SQLiteOpenHelper {
         JSONArray categories = new JSONArray();
         String start = month + "-01";
         String end = LocalDate.parse(start).plusMonths(1).toString();
-        String sql = "SELECT c.name,c.budget_cents,COALESCE(SUM(CASE WHEN t.kind='支出' THEN t.amount_cents ELSE 0 END),0)-COALESCE((SELECT SUM(r.amount_cents) FROM transactions r JOIN transactions original ON original.id=r.original_id WHERE r.kind='退款' AND original.kind='支出' AND original.category=c.name AND r.date>=? AND r.date<?),0) " +
-                "FROM categories c LEFT JOIN transactions t ON t.category=c.name AND t.kind='支出' AND t.date>=? AND t.date<? " +
-                "GROUP BY c.name,c.budget_cents ORDER BY c.name";
-        try (Cursor cursor = db.rawQuery(sql, new String[]{start, end, start, end})) {
+        Map<String, Long> spent = new LinkedHashMap<>();
+        JSONArray totals = totals(start, end, "").optJSONArray("categories");
+        if (totals != null) {
+            for (int index = 0; index < totals.length(); index++) {
+                JSONObject row = totals.optJSONObject(index);
+                if (row != null) spent.put(row.optString("name"), moneyCents(row.optDouble("amount")));
+            }
+        }
+        try (Cursor cursor = db.rawQuery("SELECT name,budget_cents FROM categories ORDER BY name", null)) {
             while (cursor.moveToNext()) {
                 JSONObject row = new JSONObject();
                 row.put("name", cursor.getString(0));
                 row.put("budget", cursor.getLong(1) / 100.0);
-                row.put("spent", cursor.getLong(2) / 100.0);
+                row.put("spent", spent.getOrDefault(cursor.getString(0), 0L) / 100.0);
                 categories.put(row);
             }
         } catch (JSONException ignored) { }
@@ -660,6 +725,7 @@ public final class Database extends SQLiteOpenHelper {
     private void validateRefund(SQLiteDatabase db, JSONObject row, long id) {
         long original = row.optLong("originalId");
         if (row.optString("kind").equals("退款") && original > 0) {
+            if (splitCount(db, original) > 0) throw new IllegalArgumentException("已拆分交易不能关联退款");
             String sql = "SELECT p.amount_cents-COALESCE(SUM(r.amount_cents),0) FROM transactions p " +
                     "LEFT JOIN transactions r ON r.kind='退款' AND r.original_id=p.id AND r.id<>? " +
                     "WHERE p.id=? AND p.kind='支出' AND substr(p.date,1,10)<=? GROUP BY p.id";
@@ -675,17 +741,101 @@ public final class Database extends SQLiteOpenHelper {
                 throw new IllegalArgumentException("请先检查已关联的退款");
             }
         }
+        JSONArray proposed = row.optJSONArray("splits");
+        if (proposed != null && proposed.length() > 0) {
+            try (Cursor refunds = db.rawQuery("SELECT 1 FROM transactions WHERE kind='退款' AND original_id=? LIMIT 1",
+                    new String[]{String.valueOf(id)})) {
+                if (refunds.moveToFirst()) throw new IllegalArgumentException("有退款关联的交易不能拆分");
+            }
+        }
+    }
+
+    private static int splitCount(SQLiteDatabase db, long id) {
+        try (Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM transaction_splits WHERE transaction_id=?",
+                new String[]{String.valueOf(id)})) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
+    }
+
+    private static boolean hasSplits(JSONObject row) {
+        JSONArray splits = row.optJSONArray("splits");
+        return splits != null && splits.length() > 0;
+    }
+
+    private static long splitCents(JSONObject part) {
+        if (part == null || !part.has("amount") || part.isNull("amount")) {
+            throw new IllegalArgumentException("请填写有效的拆分明细");
+        }
+        try {
+            BigDecimal value = new BigDecimal(part.get("amount").toString()).stripTrailingZeros();
+            if (value.signum() <= 0 || value.scale() > 2) throw new ArithmeticException();
+            long cents = value.setScale(2, RoundingMode.UNNECESSARY).movePointRight(2).longValueExact();
+            if (cents <= 0) throw new ArithmeticException();
+            return cents;
+        } catch (JSONException | NumberFormatException | ArithmeticException invalid) {
+            throw new IllegalArgumentException("请填写有效的拆分明细");
+        }
+    }
+
+    private String saveSplits(SQLiteDatabase db, long id, JSONObject input, String kind) {
+        if (!input.has("splits")) return "";
+        JSONArray parts = input.optJSONArray("splits");
+        if (parts == null) throw new IllegalArgumentException("请填写有效的拆分明细");
+        if (!kind.equals("支出") && parts.length() > 0) {
+            throw new IllegalArgumentException("只有支出可以拆分明细");
+        }
+        if (parts.length() == 1) throw new IllegalArgumentException("拆分明细至少需要两项");
+        if (parts.length() == 0) {
+            db.delete("transaction_splits", "transaction_id=?", new String[]{String.valueOf(id)});
+            return "";
+        }
+        long total = cents(input);
+        long sum = 0;
+        List<ContentValues> values = new ArrayList<>();
+        for (int index = 0; index < parts.length(); index++) {
+            JSONObject part = parts.optJSONObject(index);
+            if (part == null) throw new IllegalArgumentException("请填写有效的拆分明细");
+            String category = part.optString("category").trim();
+            if (category.isEmpty()) throw new IllegalArgumentException("请填写有效的拆分明细");
+            long partCents = splitCents(part);
+            try {
+                sum = Math.addExact(sum, partCents);
+            } catch (ArithmeticException overflow) {
+                throw new IllegalArgumentException("请填写有效的拆分明细");
+            }
+            ContentValues row = new ContentValues();
+            row.put("transaction_id", id);
+            row.put("category", category);
+            row.put("amount_cents", partCents);
+            row.put("note", part.optString("note").trim());
+            values.add(row);
+        }
+        if (sum != total) throw new IllegalArgumentException("拆分明细合计必须等于交易金额");
+        db.delete("transaction_splits", "transaction_id=?", new String[]{String.valueOf(id)});
+        for (ContentValues row : values) db.insertOrThrow("transaction_splits", null, row);
+        return (String) values.get(0).get("category");
     }
 
     public long saveTransaction(JSONObject input) throws JSONException {
         SQLiteDatabase db = getWritableDatabase();
         if (!input.has("date")) input.put("date", todayChina());
         if (!input.has("kind")) input.put("kind", "支出");
+        JSONArray proposedSplits = input.optJSONArray("splits");
+        if (proposedSplits != null && proposedSplits.length() > 0) {
+            if (!input.optString("kind").equals("支出")) throw new IllegalArgumentException("只有支出可以拆分明细");
+            JSONObject first = proposedSplits.optJSONObject(0);
+            if (first != null && !first.optString("category").trim().isEmpty()) {
+                input.put("category", first.optString("category").trim());
+            }
+        }
         if (!validRow(input)) throw new IllegalArgumentException("请检查金额、日期和账户");
         long id = input.optLong("id");
         boolean restoring = input.optBoolean("restore");
         db.beginTransaction();
         try {
+            if (id > 0 && !input.optString("kind").equals("支出") && splitCount(db, id) > 0) {
+                throw new IllegalArgumentException("已拆分交易请先取消拆分");
+            }
             validateRefund(db, input, id);
             ContentValues values = transactionValues(db, input);
             if (id > 0 && !restoring) {
@@ -697,9 +847,10 @@ public final class Database extends SQLiteOpenHelper {
                 values.put("created_at", System.currentTimeMillis());
                 id = db.insertOrThrow("transactions", null, values);
             }
+            String splitCategory = saveSplits(db, id, input, input.optString("kind"));
             rebuildAllBalances(db);
             String kind = input.optString("kind");
-            String category = values.getAsString("category");
+            String category = splitCategory.isEmpty() ? values.getAsString("category") : splitCategory;
             if (!restoring && !input.optBoolean("imported") && (kind.equals("支出") || kind.equals("收入"))) {
                 setPref(db, "lastKind", kind);
                 setPref(db, "lastCategory", category);
@@ -769,10 +920,16 @@ public final class Database extends SQLiteOpenHelper {
                     if (!Arrays.asList("支出", "收入", "收入待确认", "退款", "资金往来", "账户转账").contains(value)) {
                         throw new IllegalArgumentException("无法批量修改交易");
                     }
+                    if (hasSplits(row) && !value.equals("支出")) {
+                        throw new IllegalArgumentException("已拆分交易请单独编辑");
+                    }
                     changeBatchKind(row, value, options);
                     validateRefund(db, row, id);
                 } else {
                     if (oldKind.equals("账户转账")) throw new IllegalArgumentException("请单独编辑账户转账");
+                    if (hasSplits(row) && field.equals("category")) {
+                        throw new IllegalArgumentException("已拆分交易请单独编辑");
+                    }
                     if (field.equals("category") && (oldKind.equals("资金往来") || row.optLong("originalId") > 0)) {
                         throw new IllegalArgumentException("请取消勾选资金往来和已关联的退款");
                     }
@@ -826,7 +983,11 @@ public final class Database extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
-            for (int i = 0; i < ids.length(); i++) db.delete("transactions", "id=?", new String[]{String.valueOf(ids.optLong(i))});
+            for (int i = 0; i < ids.length(); i++) {
+                String id = String.valueOf(ids.optLong(i));
+                db.delete("transaction_splits", "transaction_id=?", new String[]{id});
+                db.delete("transactions", "id=?", new String[]{id});
+            }
             rebuildAllBalances(db);
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
@@ -844,6 +1005,7 @@ public final class Database extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
+            db.delete("transaction_splits", null, null);
             db.delete("transactions", null, null);
             db.delete("import_errors", null, null);
             db.execSQL("UPDATE accounts SET balance_cents=snapshot_cents");
@@ -855,7 +1017,7 @@ public final class Database extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
-            for (String table : new String[]{"transactions", "accounts", "categories", "budgets", "rules", "import_errors", "prefs"}) db.delete(table, null, null);
+            for (String table : new String[]{"transaction_splits", "transactions", "accounts", "categories", "budgets", "rules", "import_errors", "prefs"}) db.delete(table, null, null);
             seedInitialData(db);
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }

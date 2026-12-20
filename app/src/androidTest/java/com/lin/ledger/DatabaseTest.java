@@ -283,11 +283,115 @@ public final class DatabaseTest {
         JSONObject defaults = new JSONObject(ledger.snapshot("")).getJSONObject("prefs");
         assertEquals("line", defaults.getString("iconSet"));
         assertEquals("75", defaults.getString("panelOpacity"));
+        assertEquals("auto", defaults.getString("colorMode"));
 
         ledger.setPreference("iconSet", "pastel");
         ledger.setPreference("panelOpacity", "42");
+        ledger.setPreference("colorMode", "night");
         JSONObject saved = new JSONObject(ledger.snapshot("")).getJSONObject("prefs");
         assertEquals("pastel", saved.getString("iconSet"));
         assertEquals("42", saved.getString("panelOpacity"));
+        assertEquals("night", saved.getString("colorMode"));
+    }
+
+    @Test public void splitExpenseUsesDetailedCategoriesWithoutDoubleCountingTheParent() throws Exception {
+        ledger.addAccount("微信零钱", 100000L, "2026-03-01");
+        JSONArray parts = new JSONArray()
+                .put(new JSONObject().put("category", "居住/通讯").put("amount", 800).put("note", "住宿 · 朋友代付"))
+                .put(new JSONObject().put("category", "餐饮").put("amount", 200).put("note", "吃饭 · 朋友代付"));
+        long id = ledger.saveTransaction(expense("trip", "2026-03-02", 1000)
+                .put("category", "其他").put("merchant", "周末旅行").put("splits", parts));
+
+        JSONObject saved = transaction("trip");
+        assertEquals(id, saved.getLong("id"));
+        assertEquals("居住/通讯", saved.getString("category"));
+        assertEquals(2, saved.getJSONArray("splits").length());
+        assertEquals("住宿 · 朋友代付", saved.getJSONArray("splits").getJSONObject(0).getString("note"));
+        assertBalance("微信零钱", 9000);
+
+        JSONObject march = ledger.totals("2026-03-01", "2026-04-01", "");
+        assertEquals(1000, march.getDouble("expense"), 0.001);
+        assertEquals(800, find(march.getJSONArray("categories"), "name", "居住/通讯").getDouble("amount"), 0.001);
+        assertEquals(200, find(march.getJSONArray("categories"), "name", "餐饮").getDouble("amount"), 0.001);
+        assertEquals(2, march.getJSONArray("categories").length());
+
+        JSONObject food = ledger.totals("2026-03-01", "2026-04-01", "餐饮");
+        assertEquals(200, food.getDouble("expense"), 0.001);
+        assertEquals(1, food.getJSONArray("transactions").length());
+        assertEquals("trip", food.getJSONArray("transactions").getJSONObject(0).getString("wxId"));
+        assertEquals(200, find(ledger.categorySummary("2026-03").getJSONArray("categories"), "name", "餐饮").getDouble("spent"), 0.001);
+        assertEquals(800, find(ledger.categorySummary("2026-03").getJSONArray("categories"), "name", "居住/通讯").getDouble("spent"), 0.001);
+    }
+
+    @Test public void splitValidationIsAtomicAndUndoRestoresEveryDetail() throws Exception {
+        ledger.addAccount("现金", 50000L, "2026-03-01");
+        long id = ledger.saveTransaction(expense("plain", "2026-03-02", 100));
+        JSONObject invalid = new JSONObject(ledger.getTransaction(id)).put("splits", new JSONArray()
+                .put(new JSONObject().put("category", "餐饮").put("amount", 40))
+                .put(new JSONObject().put("category", "交通").put("amount", 50)));
+        try {
+            ledger.saveTransaction(invalid);
+            throw new AssertionError("Expected split totals to match the transaction");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("拆分明细合计必须等于交易金额", expected.getMessage());
+        }
+        assertEquals(0, transaction("plain").getJSONArray("splits").length());
+        assertEquals("餐饮", transaction("plain").getString("category"));
+        assertBalance("现金", 400);
+
+        JSONObject valid = new JSONObject(ledger.getTransaction(id)).put("splits", new JSONArray()
+                .put(new JSONObject().put("category", "餐饮").put("amount", 60).put("note", "自己"))
+                .put(new JSONObject().put("category", "交通").put("amount", 40).put("note", "代付")));
+        ledger.saveTransaction(valid);
+        JSONObject saved = transaction("plain");
+        ledger.deleteTransaction(id);
+        assertEquals(500, new JSONObject(ledger.snapshot("")).getJSONArray("accounts").getJSONObject(0).getDouble("balance"), 0.001);
+        assertEquals(id, ledger.restoreTransaction(saved));
+        assertEquals(2, transaction("plain").getJSONArray("splits").length());
+        assertEquals(60, ledger.totals("2026-03-01", "2026-04-01", "餐饮").getDouble("expense"), 0.001);
+        ledger.clearTransactions();
+        assertEquals(0, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
+        assertBalance("现金", 500);
+    }
+
+    @Test public void splitTransactionsRejectAmbiguousRefundAndBulkChanges() throws Exception {
+        ledger.addAccount("现金", 50000L, "2026-03-01");
+        long splitId = ledger.saveTransaction(expense("split", "2026-03-02", 100).put("splits", new JSONArray()
+                .put(new JSONObject().put("category", "餐饮").put("amount", 70))
+                .put(new JSONObject().put("category", "交通").put("amount", 30))));
+        JSONObject refund = expense("refund", "2026-03-03", 10).put("kind", "退款")
+                .put("direction", "收入").put("category", "").put("originalId", splitId);
+        try {
+            ledger.saveTransaction(refund);
+            throw new AssertionError("Expected a split expense to reject linked refunds");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("已拆分交易不能关联退款", expected.getMessage());
+        }
+        JSONArray ids = new JSONArray().put(splitId);
+        try {
+            ledger.batchUpdate(ids, "category", "购物");
+            throw new AssertionError("Expected split category edits to require the detail editor");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("已拆分交易请单独编辑", expected.getMessage());
+        }
+        try {
+            ledger.batchUpdate(ids, "kind", "收入", new JSONObject());
+            throw new AssertionError("Expected split type edits to be blocked");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("已拆分交易请单独编辑", expected.getMessage());
+        }
+
+        long plain = ledger.saveTransaction(expense("plain-refund", "2026-03-04", 50));
+        ledger.saveTransaction(expense("linked", "2026-03-05", 5).put("kind", "退款")
+                .put("direction", "收入").put("category", "").put("originalId", plain));
+        JSONObject withSplit = new JSONObject(ledger.getTransaction(plain)).put("splits", new JSONArray()
+                .put(new JSONObject().put("category", "餐饮").put("amount", 25))
+                .put(new JSONObject().put("category", "交通").put("amount", 25)));
+        try {
+            ledger.saveTransaction(withSplit);
+            throw new AssertionError("Expected a refund-linked expense to reject splitting");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("有退款关联的交易不能拆分", expected.getMessage());
+        }
     }
 }
