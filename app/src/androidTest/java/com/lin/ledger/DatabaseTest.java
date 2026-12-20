@@ -278,4 +278,16 @@ public final class DatabaseTest {
         assertBalance("银行卡", 70);
         assertEquals(12, ledger.totals("2026-03-02", "2026-04-01", "").getDouble("expense"), 0.001);
     }
+
+    @Test public void appearancePreferencesExposeDefaultsAndPersistedValues() throws Exception {
+        JSONObject defaults = new JSONObject(ledger.snapshot("")).getJSONObject("prefs");
+        assertEquals("line", defaults.getString("iconSet"));
+        assertEquals("75", defaults.getString("panelOpacity"));
+
+        ledger.setPreference("iconSet", "pastel");
+        ledger.setPreference("panelOpacity", "42");
+        JSONObject saved = new JSONObject(ledger.snapshot("")).getJSONObject("prefs");
+        assertEquals("pastel", saved.getString("iconSet"));
+        assertEquals("42", saved.getString("panelOpacity"));
+    }
 }

@@ -241,6 +241,8 @@ public final class Database extends SQLiteOpenHelper {
                     .put("lastCategory", pref("lastCategory", "餐饮"))
                     .put("lastAccount", pref("lastAccount", ""))
                     .put("appearance", pref("appearance", "simple"))
+                    .put("iconSet", pref("iconSet", "line"))
+                    .put("panelOpacity", pref("panelOpacity", "75"))
                     .put("backgroundImage", pref("backgroundImage", "")));
             result.put("rulesCount", scalar(db, "SELECT COUNT(*) FROM rules", null));
             result.put("today", todayChina());

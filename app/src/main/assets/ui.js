@@ -36,7 +36,7 @@
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
-        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image'
+        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '图标风格': 'Icon style', '清简线稿': 'Clean lines', '软萌圆角': 'Soft rounded', '柔和实心': 'Soft solid', '柔彩徽章': 'Soft colors', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image', '卡片不透明度': 'Card opacity', '更透': 'More transparent', '更清晰': 'More solid', '数值越低，背景越明显': 'Lower values reveal more of your background', '导入背景图片后可看到透出效果': 'Import a background to preview this effect'
     };
 
     const labels = {
@@ -55,7 +55,60 @@
         '无法读取这张小票图片。': 'Could not open the receipt image.', '修正内容无效': 'Check the corrected fields',
         '无法批量修改交易': 'Could not update the selected transactions', '请检查金额、日期和账户': 'Check amount, date and account'
     });
-    const icons = {'餐饮':'🍜','交通':'🚇','购物':'🛍','校园/学习':'📚','居住/通讯':'🏠','医疗':'✚','娱乐':'🎧','人情往来':'🎁','其他':'◈'};
+    const lineGlyphs = new Map([
+        ['餐饮', '<path d="M4 11.5h16c-.3 4.6-3.4 8-8 8s-7.7-3.4-8-8Z" fill="currentColor" fill-opacity=".14"/><path d="M3.2 11.5h17.6M8.4 8c-.9-.9.8-1.6 0-2.6M12 8c-.9-.9.8-1.6 0-2.6M15.6 8c-.9-.9.8-1.6 0-2.6M9.3 19h5.4"/>'],
+        ['交通', '<rect x="5" y="4.5" width="14" height="14" rx="4" fill="currentColor" fill-opacity=".14"/><path d="M8 8.2h8v4.2H8z" fill="currentColor" fill-opacity=".24"/><path d="M8.2 15.3h.1M15.7 15.3h.1" stroke-width="2.2"/><path d="m8.5 18.5-1.3 2M15.5 18.5l1.3 2M7 18.5h10"/>'],
+        ['购物', '<path d="M5.6 8.6h12.8l1 10.9H4.6z" fill="currentColor" fill-opacity=".14"/><path d="M9 9V7.2a3 3 0 0 1 6 0V9M9.2 12.2c1.8.9 3.8.9 5.6 0"/>'],
+        ['校园/学习', '<path d="M4 6.8c2.7-.7 5.3-.1 8 1.6 2.7-1.7 5.3-2.3 8-1.6v11.4c-2.7-.6-5.3 0-8 1.6-2.7-1.6-5.3-2.2-8-1.6z" fill="currentColor" fill-opacity=".12"/><path d="M12 8.4v11.4M7.2 10.2c1.1-.1 2.1.1 2.8.4M14 10.6c.7-.3 1.7-.5 2.8-.4M7.2 13.4c1.1-.1 2.1.1 2.8.4M14 13.8c.7-.3 1.7-.5 2.8-.4"/>'],
+        ['居住/通讯', '<path d="M3.7 11.5 12 4.7l8.3 6.8"/><path d="M6.2 10.2v9.2h11.6v-9.2" fill="currentColor" fill-opacity=".12"/><path d="M10 19.4v-5.1a2 2 0 0 1 4 0v5.1"/>'],
+        ['医疗', '<rect x="4" y="7.2" width="16" height="12.6" rx="4" fill="currentColor" fill-opacity=".13"/><path d="M9 7.2V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.2M12 10.8v5.6M9.2 13.6h5.6"/>'],
+        ['娱乐', '<path d="M5.1 13.1V12a6.9 6.9 0 0 1 13.8 0v1.1"/><rect x="4" y="12.5" width="3.8" height="6.6" rx="1.9" fill="currentColor" fill-opacity=".18"/><rect x="16.2" y="12.5" width="3.8" height="6.6" rx="1.9" fill="currentColor" fill-opacity=".18"/>'],
+        ['人情往来', '<rect x="4.3" y="10.1" width="15.4" height="9.6" rx="2" fill="currentColor" fill-opacity=".12"/><rect x="3.2" y="7.1" width="17.6" height="4" rx="1.5" fill="currentColor" fill-opacity=".23"/><path d="M12 7.2v12.5M12 7.1C10.7 4.3 7.6 3.6 7.4 5.5c-.2 1.5 2 1.6 4.6 1.6ZM12 7.1c1.3-2.8 4.4-3.5 4.6-1.6.2 1.5-2 1.6-4.6 1.6Z"/>'],
+        ['其他', '<path d="M12 4.4c.5 4 2 5.6 6.1 6.2-4.1.6-5.6 2.2-6.1 6.2-.5-4-2-5.6-6.1-6.2 4.1-.6 5.6-2.2 6.1-6.2Z" fill="currentColor" fill-opacity=".16"/><circle cx="18.2" cy="16.8" r="1.3" fill="currentColor" stroke="none"/><circle cx="6.3" cy="17.2" r=".9" fill="currentColor" stroke="none" opacity=".55"/>']
+    ]);
+    const cuteGlyphs = new Map([
+        ['餐饮', '<path d="M4.3 11.3h15.4c-.2 4.9-3.2 8.2-7.7 8.2s-7.5-3.3-7.7-8.2Z" fill="currentColor" fill-opacity=".28"/><path d="M3.5 11.3h17M9.1 19.5h5.8M8.2 8.1c-.7-.8.7-1.3 0-2.3M12 8.1c-.7-.8.7-1.3 0-2.3M15.8 8.1c-.7-.8.7-1.3 0-2.3"/><path d="M9.2 14.4c.6.6 1.5.6 2.1 0M12.7 14.4c.6.6 1.5.6 2.1 0" stroke-width="1.25"/>'],
+        ['交通', '<rect x="4.7" y="4.4" width="14.6" height="14.3" rx="5" fill="currentColor" fill-opacity=".26"/><rect x="7.8" y="7.7" width="8.4" height="4.4" rx="2.1" fill="currentColor" fill-opacity=".34"/><circle cx="8.6" cy="15.1" r="1.05" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.1" r="1.05" fill="currentColor" stroke="none"/><path d="m8.8 18.7-1.1 1.6M15.2 18.7l1.1 1.6M7.6 18.7h8.8"/>'],
+        ['购物', '<path d="M5.3 8.7h13.4l.9 10.2c.1.9-.6 1.6-1.5 1.6H5.9c-.9 0-1.6-.7-1.5-1.6z" fill="currentColor" fill-opacity=".28"/><path d="M8.8 9V7.5a3.2 3.2 0 0 1 6.4 0V9"/><path d="M12 14.1c-.9-1.5-3.1-.3-2.1 1.4.5.8 1.4 1.4 2.1 1.9.7-.5 1.6-1.1 2.1-1.9 1-1.7-1.2-2.9-2.1-1.4Z" fill="currentColor" fill-opacity=".8" stroke="none"/>'],
+        ['校园/学习', '<path d="M3.9 6.6c2.8-.7 5.6 0 8.1 1.8 2.5-1.8 5.3-2.5 8.1-1.8v11.3c-2.8-.5-5.6.2-8.1 1.7-2.5-1.5-5.3-2.2-8.1-1.7z" fill="currentColor" fill-opacity=".26"/><path d="M12 8.4v11.2M14.8 8.1v4.7l1.4-1 1.4 1V8.6" stroke-width="1.9"/>'],
+        ['居住/通讯', '<path d="M3.8 11.7 12 4.8l8.2 6.9"/><path d="M6.2 10.2v9.1c0 .3.2.5.5.5h10.6c.3 0 .5-.2.5-.5v-9.1" fill="currentColor" fill-opacity=".26"/><circle cx="12" cy="13.7" r="2.3" fill="currentColor" fill-opacity=".35"/><path d="M12 11.4v4.6M9.7 13.7h4.6" stroke-width="1.1"/>'],
+        ['医疗', '<rect x="4" y="7.2" width="16" height="12.8" rx="4.5" fill="currentColor" fill-opacity=".28"/><path d="M9 7.2V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.2M12 10.7v5.8M9.1 13.6h5.8" stroke-width="2.3"/>'],
+        ['娱乐', '<path d="M5 13.1V12a7 7 0 0 1 14 0v1.1"/><rect x="3.8" y="12.3" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".34"/><rect x="16.2" y="12.3" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".34"/>'],
+        ['人情往来', '<rect x="4.2" y="10.1" width="15.6" height="9.7" rx="2.4" fill="currentColor" fill-opacity=".26"/><rect x="3.1" y="7" width="17.8" height="4.2" rx="1.8" fill="currentColor" fill-opacity=".36"/><path d="M12 7.2v12.6M12 7.1C10.4 4.2 7.2 3.7 7.3 5.7c.1 1.4 2.2 1.5 4.7 1.4ZM12 7.1c1.6-2.9 4.8-3.4 4.7-1.4-.1 1.4-2.2 1.5-4.7 1.4Z"/>'],
+        ['其他', '<path d="M12 4.3c.6 4 2.2 5.6 6.2 6.3-4 .6-5.6 2.3-6.2 6.3-.6-4-2.2-5.7-6.2-6.3 4-.7 5.6-2.3 6.2-6.3Z" fill="currentColor" fill-opacity=".3"/><circle cx="18.3" cy="16.8" r="1.45" fill="currentColor" fill-opacity=".8" stroke="none"/><circle cx="6.2" cy="17.3" r="1" fill="currentColor" fill-opacity=".48" stroke="none"/>']
+    ]);
+    const solidGlyphs = new Map([
+        ['餐饮', '<path d="M4 11.2h16c-.3 4.8-3.3 8.3-8 8.3s-7.7-3.5-8-8.3Z" fill-opacity=".82"/><path d="M3.2 11.2h17.6M9.3 19.5h5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.4 8.2c-.8-.8.7-1.4 0-2.5M12 8.2c-.8-.8.7-1.4 0-2.5M15.6 8.2c-.8-.8.7-1.4 0-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-opacity=".68"/>'],
+        ['交通', '<rect x="5" y="4.5" width="14" height="14" rx="4.4" fill-opacity=".8"/><rect x="8" y="7.7" width="8" height="4.4" rx="1.6" fill="currentColor" fill-opacity=".38"/><circle cx="8.6" cy="15.1" r="1.05"/><circle cx="15.4" cy="15.1" r="1.05"/><path d="m8.5 18.5-1.3 2M15.5 18.5l1.3 2M7 18.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+        ['购物', '<path d="M5.5 8.6h13l1 10.9h-15z" fill-opacity=".8"/><path d="M9 9V7.2a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'],
+        ['校园/学习', '<path d="M4 6.8c2.7-.7 5.3-.1 8 1.6 2.7-1.7 5.3-2.3 8-1.6v11.4c-2.7-.6-5.3 0-8 1.6-2.7-1.6-5.3-2.2-8-1.6z" fill-opacity=".76"/><path d="M12 8.4v11.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+        ['居住/通讯', '<path d="M6.2 10.2v9.2h11.6v-9.2z" fill-opacity=".78"/><path d="M3.7 11.5 12 4.7l8.3 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 19.4v-5.1a2 2 0 0 1 4 0v5.1Z"/>'],
+        ['医疗', '<rect x="4" y="7.2" width="16" height="12.6" rx="4" fill-opacity=".8"/><path d="M9 7.2V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.2M12 10.8v5.6M9.2 13.6h5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
+        ['娱乐', '<path d="M5 13.1V12a7 7 0 0 1 14 0v1.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4" y="12.5" width="3.8" height="6.6" rx="1.9" fill-opacity=".88"/><rect x="16.2" y="12.5" width="3.8" height="6.6" rx="1.9" fill-opacity=".88"/>'],
+        ['人情往来', '<rect x="4.3" y="10.1" width="15.4" height="9.6" rx="2" fill-opacity=".76"/><rect x="3.2" y="7.1" width="17.6" height="4" rx="1.5" fill-opacity=".92"/><path d="M12 7.2v12.5M12 7.1C10.7 4.3 7.6 3.6 7.4 5.5c-.2 1.5 2 1.6 4.6 1.6ZM12 7.1c1.3-2.8 4.4-3.5 4.6-1.6.2 1.5-2 1.6-4.6 1.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+        ['其他', '<path d="M12 4.4c.5 4 2 5.6 6.1 6.2-4.1.6-5.6 2.2-6.1 6.2-.5-4-2-5.6-6.1-6.2 4.1-.6 5.6-2.2 6.1-6.2Z" fill-opacity=".86"/><circle cx="18.2" cy="16.8" r="1.3"/><circle cx="6.3" cy="17.2" r=".9" fill-opacity=".55"/>']
+    ]);
+    const iconSetNames = {line: '清简线稿', cute: '软萌圆角', solid: '柔和实心', pastel: '柔彩徽章'};
+    const categoryGlyphSets = {line: lineGlyphs, cute: cuteGlyphs, solid: solidGlyphs, pastel: solidGlyphs};
+    const categoryTones = new Map([
+        ['餐饮', 'food'], ['交通', 'transit'], ['购物', 'shopping'], ['校园/学习', 'study'],
+        ['居住/通讯', 'home'], ['医疗', 'health'], ['娱乐', 'fun'], ['人情往来', 'gifts'], ['其他', 'other']
+    ]);
+    const iconPreviewCategories = [['餐饮', 'food'], ['购物', 'shopping'], ['娱乐', 'fun']];
+    function categoryTone(name) {
+        return categoryTones.get(name) || 'other';
+    }
+    function categoryIcon(name, requestedSet) {
+        const selectedSet = iconSetNames[requestedSet] ? requestedSet :
+            (iconSetNames[state.prefs.iconSet] ? state.prefs.iconSet : 'line');
+        const glyphs = categoryGlyphSets[selectedSet];
+        const glyph = glyphs.get(name) || glyphs.get('其他');
+        if (selectedSet === 'solid' || selectedSet === 'pastel') {
+            return '<svg class="category-glyph glyph-' + selectedSet + '" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false">' + glyph + '</svg>';
+        }
+        const strokeWidth = selectedSet === 'cute' ? '2.15' : '1.8';
+        return '<svg class="category-glyph glyph-' + selectedSet + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + glyph + '</svg>';
+    }
     const selection = new Set();
     const deleted = [];
     let state = {transactions: [], accounts: [], categories: [], errors: [], prefs: {language: 'zh'}};
@@ -123,9 +176,33 @@
         simple: '简约蓝', cute: '可爱粉', editorial: '编辑部棕',
         mint: '薄荷绿', sunshine: '晴空黄', cherry: '樱桃红', graphite: '石墨灰'
     };
+    function normalizedPanelOpacity(value) {
+        const number = Number(value);
+        return Number.isFinite(number) ? Math.max(30, Math.min(100, Math.round(number))) : 75;
+    }
+    function opacitySliderVisual(percent) {
+        const slider = el('panelOpacity');
+        if (!slider) return;
+        slider.value = String(percent);
+        slider.style.setProperty('--opacity-fill', percent + '%');
+        el('panelOpacityValue').textContent = percent + '%';
+    }
+    window.previewPanelOpacity = function (value) {
+        const percent = normalizedPanelOpacity(value);
+        document.body.style.setProperty('--panel-opacity', (percent / 100).toFixed(2));
+        opacitySliderVisual(percent);
+    };
+    window.setPanelOpacity = function (value) {
+        const percent = normalizedPanelOpacity(value);
+        state.prefs.panelOpacity = String(percent);
+        window.previewPanelOpacity(percent);
+        native('setPref', 'panelOpacity', String(percent));
+    };
     function applyAppearance() {
         const appearance = state.prefs.appearance || 'simple';
         document.body.dataset.appearance = appearanceNames[appearance] ? appearance : 'simple';
+        document.body.dataset.iconSet = iconSetNames[state.prefs.iconSet] ? state.prefs.iconSet : 'line';
+        document.body.style.setProperty('--panel-opacity', (normalizedPanelOpacity(state.prefs.panelOpacity) / 100).toFixed(2));
         const token = state.prefs.backgroundImage || '';
         if (token) {
             document.documentElement.style.setProperty('--user-bg', "url('https://appassets.androidplatform.net/receipt/" + encodeURIComponent(token) + "')");
@@ -137,10 +214,18 @@
     }
     window.openAppearance = function () {
         const current = state.prefs.appearance || 'simple';
+        const currentIconSet = iconSetNames[state.prefs.iconSet] ? state.prefs.iconSet : 'line';
+        const opacity = normalizedPanelOpacity(state.prefs.panelOpacity);
         const options = Object.keys(appearanceNames).map(key => '<button class="appearance-option ' + (key === current ? 'active' : '') + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><span>' + trText(appearanceNames[key]) + '</span><b>' + (key === current ? '✓' : '') + '</b></button>').join('');
+        const iconOptions = Object.keys(iconSetNames).map(key => '<button class="icon-style-option ' + (key === currentIconSet ? 'active' : '') + '" data-icon-set="' + key + '" onclick="setIconSet(\'' + key + '\')"><span class="icon-style-preview">' + iconPreviewCategories.map(([name, tone]) => '<span class="icon-preview-chip preview-' + key + '" data-tone="' + tone + '">' + categoryIcon(name, key) + '</span>').join('') + '</span><span>' + trText(iconSetNames[key]) + '</span></button>').join('');
         const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
         show('<div class="sheet-head"><h2>' + trText('外观与背景') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
             '<p class="settings-note">' + trText('选择风格') + '</p><div class="appearance-options">' + options + '</div>' +
+            '<p class="settings-note">' + trText('图标风格') + '</p><div class="icon-style-options">' + iconOptions + '</div>' +
+            '<div class="appearance-opacity"><div class="appearance-opacity-head"><b>' + trText('卡片不透明度') + '</b><output id="panelOpacityValue" for="panelOpacity">' + opacity + '%</output></div>' +
+            '<input id="panelOpacity" type="range" min="30" max="100" step="1" value="' + opacity + '" style="--opacity-fill:' + opacity + '%" aria-label="' + trText('卡片不透明度') + '" oninput="previewPanelOpacity(this.value)" onchange="setPanelOpacity(this.value)">' +
+            '<div class="appearance-opacity-scale"><span>' + trText('更透') + '</span><span>' + trText('更清晰') + '</span></div>' +
+            '<p class="appearance-opacity-note">' + trText(state.prefs.backgroundImage ? '数值越低，背景越明显' : '导入背景图片后可看到透出效果') + '</p></div>' +
             '<div class="appearance-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div><button class="secondary-btn" onclick="chooseBackground()">' + trText('导入背景图片') + '</button>' +
             (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>');
     };
@@ -207,6 +292,16 @@
         openAppearance();
         settings();
     };
+    window.setIconSet = function (key) {
+        if (!iconSetNames[key]) return;
+        state.prefs.iconSet = key;
+        applyAppearance();
+        native('setPref', 'iconSet', key);
+        document.querySelectorAll('.icon-style-option').forEach(function (button) {
+            button.classList.toggle('active', button.dataset.iconSet === key);
+        });
+        settings();
+    };
     window.chooseBackground = function () { native('chooseBackgroundImage'); };
     window.clearBackground = function () {
         state.prefs.backgroundImage = '';
@@ -245,7 +340,7 @@
         const width = max ? Math.max(0, 100 * amount / max) : 0;
         const bar = max && width ? '<div class="barline"><i style="width:' + width + '%"></i></div>' : '';
         return '<button class="category-row" data-category="' + esc(name) + '" onclick="categoryDrill(this.dataset.category)">' +
-            '<span class="cat-icon">' + (icons[name] || '◈') + '</span><div class="cat-name">' + esc(trText(name)) + bar +
+            '<span class="cat-icon" data-tone="' + categoryTone(name) + '">' + categoryIcon(name) + '</span><div class="cat-name">' + esc(trText(name)) + bar +
             '</div><div class="cat-amount">' + money(amount) + ' <span class="arrow">›</span></div></button>';
     }
     function home() {
@@ -460,13 +555,14 @@
             const original = state.transactions.find(transaction => Number(transaction.id) === Number(row.originalId));
             details.push(pick('关联原消费 ', 'Original ') + (original ? [original.merchant || original.product || trText('支出'), original.date.slice(0, 10), money(original.amount)].join(' · ') : '#' + row.originalId));
         }
-        const icon = selected ? '✓' : icons[row.category] || '◈';
+        const icon = selectable && choosing ? (selected ? '✓' : '') : categoryIcon(row.category);
+        const tone = categoryTone(row.category);
         const action = selectable && choosing ? 'toggleSelect(' + row.id + ')' : 'editRow(' + row.id + ')';
         const selectableRow = selectable && isBulkEligible(row);
         const rowClass = 'tx' + (selected ? ' selected' : '') + (!selectableRow && choosing ? ' tx-unselectable' : '');
         return '<div class="' + rowClass + '" onclick="' + action + '">' +
-            (selectable ? '<button class="tx-icon" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected + '" ' +
-            (selectableRow ? 'onclick="event.stopPropagation();toggleSelect(' + row.id + ')"' : 'disabled title="' + trText('笔已关联退款需单独编辑') + '"') + '>' + icon + '</button>' : '<div class="tx-icon">' + icon + '</div>') +
+            (selectable ? '<button class="tx-icon" data-tone="' + tone + '" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected + '" ' +
+            (selectableRow ? 'onclick="event.stopPropagation();toggleSelect(' + row.id + ')"' : 'disabled title="' + trText('笔已关联退款需单独编辑') + '"') + '>' + icon + '</button>' : '<div class="tx-icon" data-tone="' + tone + '">' + icon + '</div>') +
             '<div class="tx-info"><div class="tx-name">' + esc(title) + '</div><div class="tx-detail">' + esc(label + ' · ' + account) + '</div>' +
             (details.length ? '<div class="tx-extra">' + details.map(value => '<div>' + esc(value) + '</div>').join('') + '</div>' : '') +
             '<div class="tx-date">' + esc(row.date.replace('T', ' ').slice(0, 16)) + (row.receiptUri ? ' · ' + pick('有小票', 'Receipt') : '') + (row.imported ? ' · ' + pick('导入', 'Imported') : '') + '</div></div>' +
@@ -913,7 +1009,7 @@
 
     window.openCategory = function () {
         const parentOptions = state.categories.filter(function (item) { return !item.parent; }).map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
-        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Manage categories' : '分类管理') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (item) { return '<div class="category-row"><div class="cat-icon">' + (icons[item.name] || '◈') + '</div><div class="cat-name">' + esc(item.parent ? '↳ ' + item.name : item.name) + '</div><div class="cat-amount">' + (item.budget ? money(item.budget) : '') + '</div></div>'; }).join('') +
+        show('<div class="sheet-head"><h2>' + (currentLanguage() ? 'Manage categories' : '分类管理') + '</h2><button class="close" onclick="closeModal()">×</button></div>' + state.categories.map(function (item) { return '<div class="category-row"><div class="cat-icon" data-tone="' + categoryTone(item.name) + '">' + categoryIcon(item.name) + '</div><div class="cat-name">' + esc(item.parent ? '↳ ' + item.name : item.name) + '</div><div class="cat-amount">' + (item.budget ? money(item.budget) : '') + '</div></div>'; }).join('') +
             '<div class="field"><label>' + (currentLanguage() ? 'Category name' : '分类名称') + '</label><input id="newCategory"></div><div class="field"><label>' + (currentLanguage() ? 'Parent category (optional)' : '父分类（可选）') + '</label><select id="categoryParent"><option value="">' + (currentLanguage() ? 'Top-level category' : '顶级分类') + '</option>' + parentOptions + '</select></div><button class="save-btn" onclick="native(\'addCategory\',document.getElementById(\'newCategory\').value,document.getElementById(\'categoryParent\').value);closeModal()">' + (currentLanguage() ? 'Add category' : '新增分类') + '</button>');
     };
 
