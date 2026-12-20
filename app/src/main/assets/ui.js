@@ -858,12 +858,12 @@
         const bars = data.daily.map(day => {
             const index = Math.round((Date.parse(day.date) - begin) / 86400000);
             const center = (index + 0.5) * step;
-            return bar(center - width, day.expense, '#bd6d32') + bar(center, day.income, '#356ac3');
+            return bar(center - width, day.expense, getComputedStyle(document.body).getPropertyValue('--chart-expense').trim() || '#bd6d32') + bar(center, day.income, getComputedStyle(document.body).getPropertyValue('--chart-income').trim() || '#356ac3');
         }).join('');
         const legend = '<div class="legend"><span>' + pick('净支出', 'Net spending') + '</span>' +
             (reportDrillCategory ? '' : '<span>' + trText('收入') + '</span>') + '</div>';
         return legend + '<svg class="chart" viewBox="0 0 320 145" preserveAspectRatio="none">' +
-            '<path stroke="#c4cec6" d="M0 ' + zero + 'h320"/>' + bars + '</svg>' +
+            '<path stroke="' + (getComputedStyle(document.body).getPropertyValue('--line').trim() || '#c4cec6') + '" d="M0 ' + zero + 'h320"/>' + bars + '</svg>' +
             '<div class="chart-labels"><span>' + esc(data.from) + '</span><span>' + new Date(end - 86400000).toISOString().slice(0,10) + '</span></div>';
     }
     function renderReport(data) {
