@@ -82,6 +82,8 @@
         '无法读取这张小票图片。': 'Could not open the receipt image.', '修正内容无效': 'Check the corrected fields',
         '无法批量修改交易': 'Could not update the selected transactions', '请检查金额、日期和账户': 'Check amount, date and account',
         '账户余额（截至结束日）': 'Account balance (as of period end)',
+        '点小分类查看金额与流水': 'Tap a subcategory for its amount and transactions',
+        '未细分到小类': 'Directly assigned to main category',
         '请输入分类名称': 'Enter a category name', '分类名称已存在': 'That category already exists',
         '分类名称不能超过20个字': 'Use 20 characters or fewer', '请选择有效的大类': 'Choose a valid main category',
         '无法添加分类': 'Could not add the category', '它会作为小类，花费同时计入所选大类的合计。': 'It will be a subcategory whose spending also counts toward its main category.',
@@ -544,6 +546,47 @@
             if (!handled.has(name)) rows.push({name, amount, level: 'root'});
         }
         return rows;
+    }
+    function reportCategoryGroups(categories) {
+        const totals = new Map((categories || []).map(item => [item.name, item.amount]));
+        const groups = [], handled = new Set();
+        for (const root of (state.categories || []).filter(item => !item.parent)) {
+            if (!totals.has(root.name)) continue;
+            const totalCents = Math.round(Number(totals.get(root.name) || 0) * 100);
+            const children = categoryChildren(root.name).map(function (child) {
+                const amountCents = Math.round(Number(totals.get(child.name) || 0) * 100);
+                handled.add(child.name);
+                return {name: child.name, amount: amountCents / 100, cents: amountCents};
+            });
+            const childCents = children.reduce((sum, child) => sum + child.cents, 0);
+            groups.push({name: root.name, amount: totalCents / 100, children: children,
+                unassigned: (totalCents - childCents) / 100, hasChildren: children.length > 0});
+            handled.add(root.name);
+        }
+        for (const [name, amount] of totals) {
+            if (!handled.has(name)) groups.push({name, amount: Number(amount || 0), children: [], unassigned: 0, hasChildren: false});
+        }
+        return groups;
+    }
+    function reportChildRow(name, amount, parentAmount) {
+        const cents = Math.round(Number(amount || 0) * 100);
+        const parentCents = Math.max(0, Math.round(Number(parentAmount || 0) * 100));
+        const width = parentCents && cents > 0 ? Math.min(100, 100 * cents / parentCents) : 0;
+        const bar = width ? '<div class="barline"><i style="width:' + width + '%"></i></div>' : '';
+        return '<button class="category-row child-row' + (cents === 0 ? ' zero-row' : '') + '" data-category="' + esc(name) +
+            '" data-category-level="child" onclick="categoryDrill(this.dataset.category)">' +
+            '<span class="cat-icon" data-tone="' + categoryTone(name) + '">' + categoryIcon(name) + '</span>' +
+            '<div class="cat-name">↳ ' + esc(trText(name)) + bar + '</div><div class="cat-amount">' + money(amount) +
+            ' <span class="arrow">›</span></div></button>';
+    }
+    function reportCategoryGroup(group, max) {
+        if (!group.hasChildren) return categoryRow(group.name, group.amount, max, 'root');
+        const children = group.children.map(child => reportChildRow(child.name, child.amount, group.amount)).join('');
+        const cents = Math.round(Number(group.unassigned || 0) * 100);
+        const unassigned = cents === 0 ? '' : '<div class="category-unassigned"><span>' + esc(trText('未细分到小类')) +
+            '</span><b>' + money(group.unassigned) + '</b></div>';
+        return '<section class="category-group">' + categoryRow(group.name, group.amount, max, 'major') +
+            '<div class="category-breakdown">' + children + unassigned + '</div></section>';
     }
     function home() {
         const {expense, income, categories} = monthTotals();
@@ -1316,7 +1359,7 @@
         const dateLabel = parsed.toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'});
         if (reportDrillCategory) {
             return '<div class="trend-detail-date">' + esc(dateLabel) + '</div><div class="trend-detail-grid single"><div class="trend-value expense"><span>' +
-                esc(trText(reportDrillCategory) + ' · ' + trText('净支出')) + '</span><b>' + money(expense) + '</b></div></div>';
+                esc(categoryDisplayName(reportDrillCategory) + ' · ' + trText('净支出')) + '</span><b>' + money(expense) + '</b></div></div>';
         }
         const balance = income - expense;
         const balanceClass = balance > 0 ? ' income' : balance < 0 ? ' expense' : '';
@@ -1418,7 +1461,7 @@
     function renderReport(data) {
         const rows = data.transactions || [];
         const detail = !!reportDrillCategory;
-        const name = trText(reportDrillCategory);
+        const name = categoryDisplayName(reportDrillCategory);
         const metrics = detail ? [[name + pick(' · 净支出', ' · Net spending'), money(data.expense)], [pick('交易笔数', 'Transactions'), rows.length]] : [
             [trText('收入'), money(data.income)], [trText('支出'), money(data.expense)], [trText('结余'), money(data.income - data.expense)],
             [trText('账户余额（截至结束日）'), state.accounts.some(a => a.balance != null) ? money(data.balance) : pick('未设置', 'Not set')]
@@ -1427,9 +1470,9 @@
         el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()"><span class="arrow">‹</span> ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
         if (trendContext && trendSelectedDate) window.selectTrendDay(trendSelectedDate);
         el('reportCategories').parentElement.hidden = detail;
-        const categoryRows = hierarchicalCategoryRows(data.categories);
-        const largestCategory = Math.max(0, ...categoryRows.filter(row => row.level !== 'child').map(row => row.amount));
-        el('reportCategories').innerHTML = categoryRows.map(row => categoryRow(row.name, row.amount, largestCategory, row.level)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
+        const categoryGroups = reportCategoryGroups(data.categories);
+        const largestCategory = Math.max(0, ...categoryGroups.map(group => group.amount));
+        el('reportCategories').innerHTML = categoryGroups.map(group => reportCategoryGroup(group, largestCategory)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
         el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
         el('categoryTransactionTitle').textContent = pick('分类交易 · ', 'Transactions · ') + name;
         el('categoryTransactions').innerHTML = rows.map(row => txCard(row, false)).join('') || '<div class="empty">' + trText('没有交易记录') + '</div>';

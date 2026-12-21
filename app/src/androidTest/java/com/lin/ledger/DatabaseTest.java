@@ -448,6 +448,33 @@ public final class DatabaseTest {
         }
     }
 
+    @Test public void subcategoryReportCountsOnlyItsShareOfSplitAndLinkedRefunds() throws Exception {
+        ledger.addAccount("现金", 100000L, null);
+        ledger.saveTransaction(expense("mixed", "2026-03-02", 30).put("category", "其他")
+                .put("splits", new JSONArray()
+                        .put(new JSONObject().put("category", "早餐").put("amount", 12))
+                        .put(new JSONObject().put("category", "午餐").put("amount", 18))));
+        long breakfastId = ledger.saveTransaction(expense("breakfast", "2026-03-02", 10).put("category", "早餐"));
+        ledger.saveTransaction(new JSONObject(expense("breakfast-refund", "2026-03-03", 2).toString())
+                .put("kind", "退款").put("direction", "收入").put("category", "")
+                .put("originalId", breakfastId));
+
+        JSONObject all = ledger.totals("2026-03-01", "2026-04-01", "");
+        assertEquals(38, find(all.getJSONArray("categories"), "name", "餐饮").getDouble("amount"), 0.001);
+        assertEquals(20, find(all.getJSONArray("categories"), "name", "早餐").getDouble("amount"), 0.001);
+        assertEquals(18, find(all.getJSONArray("categories"), "name", "午餐").getDouble("amount"), 0.001);
+
+        JSONObject breakfast = ledger.totals("2026-03-01", "2026-04-01", "早餐");
+        assertEquals(20, breakfast.getDouble("expense"), 0.001);
+        assertEquals(3, breakfast.getJSONArray("transactions").length());
+        assertEquals(22, find(breakfast.getJSONArray("daily"), "date", "2026-03-02").getDouble("expense"), 0.001);
+        assertEquals(-2, find(breakfast.getJSONArray("daily"), "date", "2026-03-03").getDouble("expense"), 0.001);
+
+        JSONObject lunch = ledger.totals("2026-03-01", "2026-04-01", "午餐");
+        assertEquals(18, lunch.getDouble("expense"), 0.001);
+        assertEquals(1, lunch.getJSONArray("transactions").length());
+    }
+
     @Test public void reportBalanceRewindsTransactionsNewerThanTheSelectedPeriod() throws Exception {
         ledger.addAccount("现金", 10000L, "2026-06-01");
         ledger.saveTransaction(expense("march", "2026-03-10", 20));
