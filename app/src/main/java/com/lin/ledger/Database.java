@@ -46,7 +46,7 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     Database(Context context, String databaseName) {
-        super(context, databaseName, null, 9);
+        super(context, databaseName, null, 10);
     }
 
     @Override
@@ -117,6 +117,13 @@ public final class Database extends SQLiteOpenHelper {
         if (oldVersion < 7) db.execSQL("ALTER TABLE transactions ADD COLUMN original_wx_id TEXT NOT NULL DEFAULT ''");
         if (oldVersion < 8) createSplitsTable(db);
         if (oldVersion < 9) seedDefaultSubcategories(db);
+        if (oldVersion < 10) {
+            // Version 10 treats the stored snapshot as the balance before every recorded transaction.
+            // Keep the balance the user currently sees, then fold already-recorded history into that
+            // snapshot. Later backfilled entries will naturally affect both current and historical balances.
+            db.execSQL("UPDATE accounts SET snapshot_cents=balance_cents-COALESCE((SELECT SUM(" +
+                    BALANCE_EFFECT + ") FROM transactions),0) WHERE balance_cents IS NOT NULL");
+        }
     }
 
     public String pref(String key, String fallback) {
@@ -800,15 +807,24 @@ public final class Database extends SQLiteOpenHelper {
             values.put("snapshot_cents", balanceCents);
             values.put("balance_cents", balanceCents);
             db.insertWithOnConflict("accounts", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+            if (balanceCents != null) {
+                // The number entered is the balance now. Remove the effect of transactions that
+                // already exist to obtain their true opening baseline, so they are not counted twice.
+                // Transactions added or edited after this point will continue to update the balance,
+                // including transactions whose occurrence date is backfilled into an earlier month.
+                db.execSQL("UPDATE accounts SET snapshot_cents=balance_cents-COALESCE((SELECT SUM(" +
+                        BALANCE_EFFECT + ") FROM transactions),0) WHERE name=?", new Object[]{normalizedName});
+            }
             rebuildAccountBalance(db, normalizedName);
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
 
     private void rebuildAccountBalance(SQLiteDatabase db, String account) {
-        // Include each side of a transfer only from that account's own opening date.
+        // The snapshot is the derived balance before every recorded entry. All entries, regardless
+        // of their occurrence date or recording order, are part of the same account ledger.
         String sql = "UPDATE accounts SET balance_cents=snapshot_cents+COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") " +
-                "FROM transactions WHERE date>=accounts.opening_date),0) WHERE name=? AND snapshot_cents IS NOT NULL";
+                "FROM transactions),0) WHERE name=? AND snapshot_cents IS NOT NULL";
         db.execSQL(sql, new Object[]{account});
     }
 
@@ -822,10 +838,11 @@ public final class Database extends SQLiteOpenHelper {
             "WHEN direction='支出' THEN -amount_cents WHEN direction='收入' THEN amount_cents ELSE 0 END";
 
     private long balanceAt(SQLiteDatabase db, String toExclusive) {
-        // Current balance already includes every recorded transaction. Undo everything dated on or after
-        // the target boundary so historical reports do not depend on legacy snapshot/opening values.
-        String sql = "SELECT COALESCE(SUM(balance_cents-COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") " +
-                "FROM transactions WHERE date>=?),0)),0) FROM accounts WHERE balance_cents IS NOT NULL";
+        // Start from the derived opening baseline and apply exactly the entries before the report
+        // boundary. This is the same ledger equation used for the current balance, so backfilled
+        // transactions and multi-account transfers cannot make the two views disagree.
+        String sql = "SELECT COALESCE(SUM(snapshot_cents+COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") " +
+                "FROM transactions WHERE date<?),0)),0) FROM accounts WHERE snapshot_cents IS NOT NULL";
         return scalar(db, sql, new String[]{toExclusive});
     }
 
@@ -1173,10 +1190,12 @@ public final class Database extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
+            // Clearing history keeps the balances the user currently sees as the new baseline.
+            db.execSQL("UPDATE accounts SET snapshot_cents=balance_cents WHERE balance_cents IS NOT NULL");
             db.delete("transaction_splits", null, null);
             db.delete("transactions", null, null);
             db.delete("import_errors", null, null);
-            db.execSQL("UPDATE accounts SET balance_cents=snapshot_cents");
+            db.execSQL("UPDATE accounts SET balance_cents=snapshot_cents WHERE snapshot_cents IS NOT NULL");
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }

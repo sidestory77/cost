@@ -369,13 +369,13 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void cancelImport() { runTask(() -> stagedRows = null); }
 
-        @JavascriptInterface public void addAccount(String name, String balance, String openingDate) {
+        @JavascriptInterface public void addAccount(String name, String balance) {
             runTask(() -> {
                 Long amount = balance == null || balance.trim().isEmpty() ? null : cents(balance);
-                database.addAccount(name.trim(), amount, openingDate);
+                database.addAccount(name.trim(), amount, null);
                 database.setPreference("lastAccount", name.trim());
                 sendSnapshot();
-            }, "请检查账户名称、金额和起算日期");
+            }, "请检查账户名称和余额金额");
         }
 
         @JavascriptInterface public void saveBudget(String month, String amount) {

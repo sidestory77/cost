@@ -225,16 +225,20 @@ public final class DatabaseTest {
         assertEquals(8, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
     }
 
-    @Test public void startingBalanceUsesTheChosenTimeWithinADay() throws Exception {
-        ledger.addAccount("现金", 10000L, "2026-03-01T12:01:00");
+    @Test public void transactionsRecordedAfterSettingBalanceUpdateCurrentAndHistoricalBalances() throws Exception {
+        ledger.addAccount("现金", 10000L, null);
         ledger.importRows(new JSONArray().put(expense("before", "2026-03-01", 20))
                 .put(expense("after", "2026-03-01", 5).put("date", "2026-03-01T12:02:00")));
-        assertBalance("现金", 95);
-        JSONObject cash = find(new JSONObject(ledger.snapshot("")).getJSONArray("accounts"), "name", "现金");
-        assertEquals(100, cash.getDouble("openingBalance"), 0.001);
-        ledger.addAccount("现金", 10000L, cash.getString("openingDate"));
-        assertBalance("现金", 95);
+        // Both entries were recorded after the balance was set, so a backfilled date must not stop
+        // the earlier one from changing the current balance.
+        assertBalance("现金", 75);
         assertEquals(25, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
+        assertEquals(100, ledger.totals("2026-02-01", "2026-03-01", "").getDouble("balance"), 0.001);
+        assertEquals(75, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
+
+        // Re-entering the current balance creates a fresh baseline without counting old entries twice.
+        ledger.addAccount("现金", 10000L, null);
+        assertBalance("现金", 100);
         ledger.clearTransactions();
         assertBalance("现金", 100);
     }
@@ -258,24 +262,24 @@ public final class DatabaseTest {
         ledger.addAccount("银行卡", 5000L, "2026-03-03");
         ledger.importRows(new JSONArray().put(expense("payment", "2026-02-28", 50))
                 .put(expense("meal", "2026-03-02", 12)).put(refund("refund", "2026-03-01", 3)));
-        assertBalance("现金", 91);
+        assertBalance("现金", 41);
         JSONObject transfer = new JSONObject().put("kind", "账户转账").put("direction", "支出")
                 .put("date", "2026-03-02").put("account", "现金").put("amount", 1)
                 .put("fromAccount", "现金").put("toAccount", "银行卡");
         ledger.saveTransaction(transfer);
-        assertBalance("现金", 90);
-        assertBalance("银行卡", 50);
+        assertBalance("现金", 40);
+        assertBalance("银行卡", 51);
 
         long id = ledger.saveTransaction(transfer.put("date", "2026-03-04").put("amount", 20));
         JSONObject saved = new JSONObject(ledger.getTransaction(id));
-        assertBalance("现金", 70);
-        assertBalance("银行卡", 70);
+        assertBalance("现金", 20);
+        assertBalance("银行卡", 71);
         ledger.deleteTransaction(id);
-        assertBalance("现金", 90);
-        assertBalance("银行卡", 50);
+        assertBalance("现金", 40);
+        assertBalance("银行卡", 51);
         assertEquals(id, ledger.restoreTransaction(saved));
-        assertBalance("现金", 70);
-        assertBalance("银行卡", 70);
+        assertBalance("现金", 20);
+        assertBalance("银行卡", 71);
         assertEquals(12, ledger.totals("2026-03-02", "2026-04-01", "").getDouble("expense"), 0.001);
     }
 
@@ -351,7 +355,7 @@ public final class DatabaseTest {
         assertEquals(60, ledger.totals("2026-03-01", "2026-04-01", "餐饮").getDouble("expense"), 0.001);
         ledger.clearTransactions();
         assertEquals(0, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
-        assertBalance("现金", 500);
+        assertBalance("现金", 400);
     }
 
     @Test public void splitTransactionsRejectAmbiguousRefundAndBulkChanges() throws Exception {
@@ -454,26 +458,33 @@ public final class DatabaseTest {
         ledger.saveTransaction(new JSONObject().put("date", "2026-08-10T12:00:00").put("kind", "收入")
                 .put("direction", "收入").put("amount", 10).put("account", "现金").put("merchant", "收益"));
 
-        assertBalance("现金", 70);
-        assertEquals(85, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
-        assertEquals(70, ledger.totals("2026-04-01", "2026-05-01", "").getDouble("balance"), 0.001);
-        assertEquals(100, ledger.totals("2026-05-01", "2026-06-01", "").getDouble("balance"), 0.001);
-        assertEquals(100, ledger.totals("2026-06-01", "2026-07-01", "").getDouble("balance"), 0.001);
-        assertEquals(60, ledger.totals("2026-07-01", "2026-08-01", "").getDouble("balance"), 0.001);
-        assertEquals(70, ledger.totals("2026-08-01", "2026-09-01", "").getDouble("balance"), 0.001);
-        assertEquals(70, ledger.totals("2026-09-01", "2026-10-01", "").getDouble("balance"), 0.001);
+        assertBalance("现金", 65);
+        assertEquals(80, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
+        assertEquals(65, ledger.totals("2026-04-01", "2026-05-01", "").getDouble("balance"), 0.001);
+        assertEquals(95, ledger.totals("2026-05-01", "2026-06-01", "").getDouble("balance"), 0.001);
+        assertEquals(95, ledger.totals("2026-06-01", "2026-07-01", "").getDouble("balance"), 0.001);
+        assertEquals(55, ledger.totals("2026-07-01", "2026-08-01", "").getDouble("balance"), 0.001);
+        assertEquals(65, ledger.totals("2026-08-01", "2026-09-01", "").getDouble("balance"), 0.001);
+        assertEquals(65, ledger.totals("2026-09-01", "2026-10-01", "").getDouble("balance"), 0.001);
     }
 
-    @Test public void reportBalanceUsesCurrentBalanceWhenLegacySnapshotMetadataIsInconsistent() throws Exception {
+    @Test public void upgradePreservesCurrentBalanceAndFoldsOldHistoryIntoTheBaseline() throws Exception {
         ledger.addAccount("现金", 10000L, "2026-06-01");
-        ledger.saveTransaction(expense("july", "2026-07-10", 40));
-        assertBalance("现金", 60);
-        // Older databases can contain snapshot/opening metadata that no longer matches the current balance.
-        ledger.getWritableDatabase().execSQL("UPDATE accounts SET snapshot_cents=123456,opening_date='2020-01-01' WHERE name='现金'");
+        ledger.saveTransaction(expense("march", "2026-03-10", 20));
+        // Reproduce a version-9 row: March was before its balance date and was therefore left out
+        // of the materialized current balance.
+        ledger.getWritableDatabase().execSQL("UPDATE accounts SET snapshot_cents=10000,balance_cents=10000," +
+                "opening_date='2026-06-01' WHERE name='现金'");
+        ledger.onUpgrade(ledger.getWritableDatabase(), 9, 10);
 
-        assertEquals(100, ledger.totals("2026-06-01", "2026-07-01", "").getDouble("balance"), 0.001);
-        assertEquals(60, ledger.totals("2026-07-01", "2026-08-01", "").getDouble("balance"), 0.001);
-        assertEquals(60, ledger.totals("2026-08-01", "2026-09-01", "").getDouble("balance"), 0.001);
+        assertBalance("现金", 100);
+        assertEquals(120, ledger.totals("2026-02-01", "2026-03-01", "").getDouble("balance"), 0.001);
+        assertEquals(100, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
+
+        ledger.saveTransaction(expense("april", "2026-04-10", 10));
+        assertBalance("现金", 90);
+        assertEquals(100, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
+        assertEquals(90, ledger.totals("2026-04-01", "2026-05-01", "").getDouble("balance"), 0.001);
     }
 
     @Test public void reportBalanceHandlesIncomeExpenseAndTransfersBetweenAccounts() throws Exception {

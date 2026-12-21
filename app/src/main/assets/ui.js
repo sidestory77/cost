@@ -3,7 +3,7 @@
         '拾账': 'Pocket Ledger', '首页': 'Home', '交易': 'Transactions', '记一笔': 'Add entry', '报表': 'Reports', '设置': 'Settings',
         '交易记录': 'Transactions', '收支报表': 'Reports', '分类消费': 'By category', '账户': 'Accounts', '管理': 'Manage',
         '导入微信账单': 'Import WeChat bill', '添加账户': 'Add account', '账户余额': 'Account balance', '当前余额': 'Current balance',
-        '留空表示未设置': 'Leave blank to keep unset', '余额起算时间（北京时间）': 'Start time (China time)', '所属大类（可选）': 'Group (optional)',
+        '留空表示未设置': 'Leave blank to keep unset', '所属大类（可选）': 'Group (optional)',
         '新建一个大类': 'New main category', '放在哪个大类': 'Place under', '大类': 'Main category', '大类合计': 'Main total', '小类': 'Subcategory', '个小类': 'subcategories',
         '分类名称': 'Category name', '新增分类': 'Add category', '分类预算': 'Category budgets',
         '月度预算': 'Monthly budget', '保存预算': 'Save budget', '保存': 'Save', '保存账户': 'Save account', '取消': 'Cancel',
@@ -40,7 +40,6 @@
         '礼物': 'Presents', '红包礼金': 'Red envelopes',
         '确认恢复': 'Confirm reset', '确认清空': 'Confirm clear', '没有导入错误': 'No import errors', '没有交易记录': 'No transactions yet',
         '未设置预算': 'No budget set', '余额未设置': 'Balance not set',
-        '起算日前的账单用于统计，不改变余额。': 'Older transactions remain in reports and do not change this balance.',
         '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。': 'Your data stays on this device. You can add accounts, budgets, or import a bill later.',
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
@@ -595,18 +594,16 @@
         show('<div class="sheet-head"><h2>' + title + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Account name' : '账户名称') + '</label><input id="aname" value="' + esc(account ? account.name : '') + '" ' + (account ? 'readonly' : '') + '></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Current balance (optional)' : '余额金额（留空表示未设置）') + '</label><input id="abalance" type="number" step=".01" value="' + (account && account.balance != null ? account.balance : '') + '"></div>' +
-            '<div class="field"><label>' + pick('余额对应时间（北京时间）', 'Balance as of (China time)') + '</label><input id="adate" type="datetime-local" step="1" value="' + esc(entryTime('')) + '"></div>' +
-            '<p class="settings-note">' + (currentLanguage() ? 'Enter the current balance. Earlier reports reverse later transactions to calculate the balance at that time.' : '填写现在的余额即可。查看更早日期时，会自动扣除之后的收支，反推当时余额。') + '</p>' +
+            '<p class="settings-note">' + (currentLanguage() ? 'Enter the balance you have now. New or edited entries update it automatically, and choosing an earlier report date recalculates the balance from the recorded ledger.' : '填写现在的余额即可。之后新增或修改收支都会更新余额；切换报表日期时，会按当时的流水重新计算余额。') + '</p>' +
             '<button class="save-btn" onclick="saveAccount()">' + (currentLanguage() ? 'Save account' : '保存账户') + '</button>');
     };
 
     window.saveAccount = function () {
         const name = el('aname').value.trim();
-        const date = el('adate').value;
-        if (!name || !date || !el('abalance').checkValidity()) {
-            return toast(pick('请检查账户名称、金额和余额时间', 'Check name, balance and balance time'), true);
+        if (!name || !el('abalance').checkValidity()) {
+            return toast(pick('请检查账户名称和余额金额', 'Check the account name and balance'), true);
         }
-        native('addAccount', name, el('abalance').value, date.length === 16 ? date + ':00' : date);
+        native('addAccount', name, el('abalance').value);
         closeModal();
     };
     function entryTime(date) {
