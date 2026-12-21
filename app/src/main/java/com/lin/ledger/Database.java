@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 
 public final class Database extends SQLiteOpenHelper {
     private static final String[] DEFAULT_CATEGORIES = {
@@ -32,7 +33,8 @@ public final class Database extends SQLiteOpenHelper {
     };
     private static final String[] EXPORT_HEADERS = {
             "交易编号", "交易时间", "收支类型", "金额", "原交易金额", "资金方向", "交易对方", "商品",
-            "大类", "小类", "明细备注", "账户", "转出账户", "转入账户", "状态", "备注"
+            "大类", "小类", "明细备注", "账户", "转出账户", "转入账户", "状态", "备注",
+            "分期", "分期总额", "可报销", "不计入收支预算"
     };
     private static final String[][] DEFAULT_SUBCATEGORIES = {
             {"餐饮", "早餐"}, {"餐饮", "午餐"}, {"餐饮", "晚餐"}, {"餐饮", "零食饮料"},
@@ -50,14 +52,14 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     Database(Context context, String databaseName) {
-        super(context, databaseName, null, 10);
+        super(context, databaseName, null, 11);
     }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE categories(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, parent_id INTEGER, budget_cents INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, balance_cents INTEGER, opening_date TEXT, snapshot_cents INTEGER)");
-        db.execSQL("CREATE TABLE transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, wx_id TEXT UNIQUE, fallback_key TEXT UNIQUE, original_wx_id TEXT NOT NULL DEFAULT '', date TEXT NOT NULL, kind TEXT NOT NULL, type TEXT NOT NULL DEFAULT '', amount_cents INTEGER NOT NULL, merchant TEXT NOT NULL DEFAULT '', product TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', account TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', complete INTEGER NOT NULL DEFAULT 0, imported INTEGER NOT NULL DEFAULT 0, balance_effect INTEGER NOT NULL DEFAULT 0, original_id INTEGER, flow TEXT NOT NULL DEFAULT '', direction TEXT NOT NULL DEFAULT '', from_account TEXT NOT NULL DEFAULT '', to_account TEXT NOT NULL DEFAULT '', receipt_uri TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, wx_id TEXT UNIQUE, fallback_key TEXT UNIQUE, original_wx_id TEXT NOT NULL DEFAULT '', date TEXT NOT NULL, kind TEXT NOT NULL, type TEXT NOT NULL DEFAULT '', amount_cents INTEGER NOT NULL, merchant TEXT NOT NULL DEFAULT '', product TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', account TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', complete INTEGER NOT NULL DEFAULT 0, imported INTEGER NOT NULL DEFAULT 0, balance_effect INTEGER NOT NULL DEFAULT 0, original_id INTEGER, flow TEXT NOT NULL DEFAULT '', direction TEXT NOT NULL DEFAULT '', from_account TEXT NOT NULL DEFAULT '', to_account TEXT NOT NULL DEFAULT '', receipt_uri TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, installment_plan TEXT NOT NULL DEFAULT '', installment_index INTEGER NOT NULL DEFAULT 0, installment_count INTEGER NOT NULL DEFAULT 0, installment_total_cents INTEGER NOT NULL DEFAULT 0, reimbursable INTEGER NOT NULL DEFAULT 0, exclude_stats INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE budgets(month TEXT PRIMARY KEY, total_cents INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE rules(merchant TEXT NOT NULL, product TEXT NOT NULL, category TEXT NOT NULL, PRIMARY KEY(merchant, product))");
         db.execSQL("CREATE TABLE import_errors(id INTEGER PRIMARY KEY AUTOINCREMENT, raw_json TEXT NOT NULL, message TEXT NOT NULL)");
@@ -128,6 +130,14 @@ public final class Database extends SQLiteOpenHelper {
             db.execSQL("UPDATE accounts SET snapshot_cents=balance_cents-COALESCE((SELECT SUM(" +
                     BALANCE_EFFECT + ") FROM transactions),0) WHERE balance_cents IS NOT NULL");
         }
+        if (oldVersion < 11 && newVersion >= 11) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN installment_plan TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE transactions ADD COLUMN installment_index INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE transactions ADD COLUMN installment_count INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE transactions ADD COLUMN installment_total_cents INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE transactions ADD COLUMN reimbursable INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE transactions ADD COLUMN exclude_stats INTEGER NOT NULL DEFAULT 0");
+        }
     }
 
     public String pref(String key, String fallback) {
@@ -186,13 +196,15 @@ public final class Database extends SQLiteOpenHelper {
 
     // Every screen must use the current category of the original expense, including after an edit.
     private static final String JOIN_ORIGINAL = " FROM transactions t LEFT JOIN transactions o " +
-            "ON t.kind='退款' AND o.id=t.original_id AND o.kind='支出' ";
+            "ON t.kind IN ('退款','报销') AND o.id=t.original_id AND o.kind='支出' ";
     private static final String CATEGORY = "CASE WHEN o.id IS NULL THEN t.category ELSE o.category END";
-    private static final String STATUS = "CASE WHEN t.kind='退款' AND o.id IS NULL AND t.status='' " +
+    private static final String STATUS = "CASE WHEN t.kind IN ('退款','报销') AND o.id IS NULL AND t.status='' " +
             "THEN '待确认' ELSE t.status END";
+    private static final String EXCLUDED_STATS = "CASE WHEN t.exclude_stats=1 OR (o.id IS NOT NULL AND o.exclude_stats=1) THEN 1 ELSE 0 END";
     private static final String TX_COLUMNS = "SELECT t.id,t.wx_id,t.date,t.kind,t.type,t.amount_cents,t.merchant,t.product," +
             CATEGORY + ",t.account," + STATUS + ",t.note,t.complete,t.imported,o.id,t.flow,t.from_account,t.to_account," +
-            "t.receipt_uri,t.fallback_key,t.original_wx_id,t.direction" + JOIN_ORIGINAL;
+            "t.receipt_uri,t.fallback_key,t.original_wx_id,t.direction,t.installment_plan,t.installment_index," +
+            "t.installment_count,t.installment_total_cents,t.reimbursable," + EXCLUDED_STATS + JOIN_ORIGINAL;
     private static final String TX_ORDER = " ORDER BY CASE WHEN " + STATUS + " LIKE '%待%' OR t.complete=0 THEN 0 ELSE 1 END," +
             "t.date DESC,t.id DESC";
 
@@ -223,6 +235,12 @@ public final class Database extends SQLiteOpenHelper {
                 row.put("fallbackKey", cursor.isNull(19) ? "" : cursor.getString(19));
                 row.put("originalWxId", cursor.getString(20));
                 row.put("direction", cursor.isNull(21) ? "" : cursor.getString(21));
+                row.put("installmentPlan", cursor.getString(22));
+                row.put("installmentIndex", cursor.getInt(23));
+                row.put("installmentCount", cursor.getInt(24));
+                row.put("installmentTotal", cursor.getLong(25) / 100.0);
+                row.put("reimbursable", cursor.getInt(26) == 1);
+                row.put("excludeStats", cursor.getInt(27) == 1);
                 row.put("splits", splits(db, row.getLong("id")));
                 transactions.put(row);
             }
@@ -247,7 +265,10 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     public String snapshot(String ignoredRange) {
-        SQLiteDatabase db = getReadableDatabase();
+        SQLiteDatabase db = getWritableDatabase();
+        // Installment entries are stored ahead of time. Re-evaluate their current balance effect so
+        // a period becomes an account outflow automatically on its due date.
+        rebuildAllBalances(db);
         JSONArray transactions = transactions(db, "", null);
 
         JSONArray accounts = new JSONArray();
@@ -326,7 +347,7 @@ public final class Database extends SQLiteOpenHelper {
         try {
             JSONObject result = new JSONObject(snapshot(""));
             result.put("format", "shizhang-backup");
-            result.put("schemaVersion", 9);
+            result.put("schemaVersion", 11);
             result.put("exportedAt", java.time.OffsetDateTime.now(ZoneId.of("Asia/Shanghai"))
                     .withNano(0).toString());
             JSONArray rules = new JSONArray();
@@ -419,7 +440,13 @@ public final class Database extends SQLiteOpenHelper {
                 row.optString("fromAccount"),
                 row.optString("toAccount"),
                 row.optString("status"),
-                row.optString("note")
+                row.optString("note"),
+                row.optInt("installmentIndex") > 0
+                        ? row.optInt("installmentIndex") + "/" + row.optInt("installmentCount") : "",
+                row.optInt("installmentCount") > 0
+                        ? BigDecimal.valueOf(moneyCents(row.optDouble("installmentTotal")), 2).toPlainString() : "",
+                row.optBoolean("reimbursable") ? "是" : "否",
+                row.optBoolean("excludeStats") ? "是" : "否"
         });
     }
 
@@ -480,6 +507,7 @@ public final class Database extends SQLiteOpenHelper {
                 String date = row.optString("date");
                 String day = date.length() >= 10 ? date.substring(0, 10) : date;
                 long amount = moneyCents(row.optDouble("amount"));
+                if (row.optBoolean("excludeStats")) continue;
                 if (selected.isEmpty() && kind.equals("收入") && !row.optString("status").equals("待确认")) {
                     income += amount;
                     dailyTotals.computeIfAbsent(day, ignored -> new long[2])[1] += amount;
@@ -501,7 +529,7 @@ public final class Database extends SQLiteOpenHelper {
                         dailyTotals.computeIfAbsent(day, ignored -> new long[2])[0] += partAmount;
                         included = true;
                     }
-                } else if (kind.equals("支出") || (kind.equals("退款") && row.optLong("originalId") > 0)) {
+                } else if (kind.equals("支出") || ((kind.equals("退款") || kind.equals("报销")) && row.optLong("originalId") > 0)) {
                     String name = displayCategory(row.optString("category"));
                     if (selected.isEmpty() || categoryMatches(name, selected, parents)) {
                         long signed = kind.equals("支出") ? amount : -amount;
@@ -702,7 +730,7 @@ public final class Database extends SQLiteOpenHelper {
             String to = row.optString("toAccount").trim();
             return !from.isEmpty() && !to.isEmpty() && !from.equals(to);
         }
-        return Arrays.asList("支出", "收入", "收入待确认", "退款", "资金往来").contains(kind);
+        return Arrays.asList("支出", "收入", "收入待确认", "退款", "报销", "资金往来").contains(kind);
     }
 
     private boolean isFailedStatus(String status) {
@@ -752,7 +780,7 @@ public final class Database extends SQLiteOpenHelper {
         args.add(String.valueOf(cents(row)));
         String sql = "SELECT p.id FROM transactions p WHERE p.kind='支出' AND " + condition +
                 " AND p.date<=? AND p.amount_cents-(SELECT COALESCE(SUM(r.amount_cents),0) FROM transactions r " +
-                "WHERE r.original_id=p.id AND r.kind='退款')>=CAST(? AS INTEGER) LIMIT 2";
+                "WHERE r.original_id=p.id AND r.kind IN ('退款','报销'))>=CAST(? AS INTEGER) LIMIT 2";
         try (Cursor cursor = db.rawQuery(sql, args.toArray(new String[0]))) {
             if (!cursor.moveToFirst()) return 0;
             long match = cursor.getLong(0);
@@ -832,7 +860,7 @@ public final class Database extends SQLiteOpenHelper {
                 // Transactions added or edited after this point will continue to update the balance,
                 // including transactions whose occurrence date is backfilled into an earlier month.
                 db.execSQL("UPDATE accounts SET snapshot_cents=balance_cents-COALESCE((SELECT SUM(" +
-                        BALANCE_EFFECT + ") FROM transactions),0) WHERE name=?", new Object[]{normalizedName});
+                        CURRENT_BALANCE_EFFECT + ") FROM transactions),0) WHERE name=?", new Object[]{normalizedName});
             }
             rebuildAccountBalance(db, normalizedName);
             db.setTransactionSuccessful();
@@ -841,8 +869,9 @@ public final class Database extends SQLiteOpenHelper {
 
     private void rebuildAccountBalance(SQLiteDatabase db, String account) {
         // The snapshot is the derived balance before every recorded entry. All entries, regardless
-        // of their occurrence date or recording order, are part of the same account ledger.
-        String sql = "UPDATE accounts SET balance_cents=snapshot_cents+COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") " +
+        // of their occurrence date or recording order, are part of the same account ledger. Future
+        // installment periods remain scheduled obligations until their due date.
+        String sql = "UPDATE accounts SET balance_cents=snapshot_cents+COALESCE((SELECT SUM(" + CURRENT_BALANCE_EFFECT + ") " +
                 "FROM transactions),0) WHERE name=? AND snapshot_cents IS NOT NULL";
         db.execSQL(sql, new Object[]{account});
     }
@@ -853,8 +882,10 @@ public final class Database extends SQLiteOpenHelper {
             "WHEN kind='账户转账' OR account<>accounts.name THEN 0 " +
             "WHEN kind='支出' THEN -amount_cents " +
             "WHEN kind IN ('收入','收入待确认') THEN amount_cents " +
-            "WHEN kind='退款' AND direction<>'支出' THEN amount_cents " +
+            "WHEN kind IN ('退款','报销') AND direction<>'支出' THEN amount_cents " +
             "WHEN direction='支出' THEN -amount_cents WHEN direction='收入' THEN amount_cents ELSE 0 END";
+    private static final String CURRENT_BALANCE_EFFECT = "CASE WHEN installment_plan<>'' AND " +
+            "substr(date,1,10)>date('now','+8 hours') THEN 0 ELSE " + BALANCE_EFFECT + " END";
 
     private long balanceAt(SQLiteDatabase db, String toExclusive) {
         // Start from the derived opening baseline and apply exactly the entries before the report
@@ -879,18 +910,19 @@ public final class Database extends SQLiteOpenHelper {
         String account = transfer ? from : input.optString("account").trim();
         String direction = input.optString("direction");
         if (transfer || kind.equals("支出")) direction = "支出";
-        if (kind.equals("收入") || kind.equals("收入待确认") || kind.equals("退款")) direction = "收入";
+        if (kind.equals("收入") || kind.equals("收入待确认") || kind.equals("退款") || kind.equals("报销")) direction = "收入";
         if (kind.equals("资金往来") && direction.isEmpty()) {
             String type = input.optString("type");
             if (type.equals("支出") || type.equals("收入")) direction = type;
         }
         ensureAccount(db, account);
         if (transfer) ensureAccount(db, to);
-        long originalId = kind.equals("退款") ? input.optLong("originalId") : 0;
+        boolean recovery = kind.equals("退款") || kind.equals("报销");
+        long originalId = recovery ? input.optLong("originalId") : 0;
         if (originalId > 0) category = categoryFor(db, originalId);
         if (transfer || kind.equals("资金往来")) category = "";
         boolean imported = input.optBoolean("imported");
-        boolean review = kind.equals("收入待确认") || (kind.equals("退款") && originalId == 0)
+        boolean review = kind.equals("收入待确认") || (recovery && originalId == 0)
                 || (imported && kind.equals("支出") && category.isEmpty());
         boolean needsCategory = kind.equals("支出") || kind.equals("收入");
         boolean complete = imported || (!account.isEmpty() && (!needsCategory || !category.isEmpty()));
@@ -923,33 +955,49 @@ public final class Database extends SQLiteOpenHelper {
         values.put("to_account", to);
         values.put("receipt_uri", input.optString("receiptUri"));
         values.put("original_id", originalId == 0 ? null : originalId);
+        values.put("installment_plan", input.optString("installmentPlan"));
+        values.put("installment_index", input.optInt("installmentIndex"));
+        values.put("installment_count", input.optInt("installmentCount"));
+        long installmentTotal = input.has("installmentTotalCents")
+                ? input.optLong("installmentTotalCents")
+                : input.has("installmentTotal") ? moneyCents(input.optDouble("installmentTotal")) : 0;
+        values.put("installment_total_cents", Math.max(0, installmentTotal));
+        values.put("reimbursable", kind.equals("支出") && input.optBoolean("reimbursable") ? 1 : 0);
+        // Refunds and reimbursements inherit exclusion from their original expense at read time.
+        // Do not copy that derived value back into the recovery row when it is edited.
+        values.put("exclude_stats", recovery ? 0 : (input.optBoolean("excludeStats") ? 1 : 0));
         return values;
     }
 
-    private void validateRefund(SQLiteDatabase db, JSONObject row, long id) {
+    private void validateRecovery(SQLiteDatabase db, JSONObject row, long id) {
+        String kind = row.optString("kind");
+        boolean recovery = kind.equals("退款") || kind.equals("报销");
         long original = row.optLong("originalId");
-        if (row.optString("kind").equals("退款") && original > 0) {
-            if (splitCount(db, original) > 0) throw new IllegalArgumentException("已拆分交易不能关联退款");
+        if (recovery && original <= 0 && id == 0 && !row.optBoolean("imported") && !row.optBoolean("restore")) {
+            throw new IllegalArgumentException("请选择原消费");
+        }
+        if (recovery && original > 0) {
+            if (splitCount(db, original) > 0) throw new IllegalArgumentException("已拆分交易不能关联退款或报销");
             String sql = "SELECT p.amount_cents-COALESCE(SUM(r.amount_cents),0) FROM transactions p " +
-                    "LEFT JOIN transactions r ON r.kind='退款' AND r.original_id=p.id AND r.id<>? " +
+                    "LEFT JOIN transactions r ON r.kind IN ('退款','报销') AND r.original_id=p.id AND r.id<>? " +
                     "WHERE p.id=? AND p.kind='支出' AND substr(p.date,1,10)<=? GROUP BY p.id";
             long remaining = scalar(db, sql, new String[]{String.valueOf(id), String.valueOf(original), row.optString("date").substring(0, 10)});
-            if (id == original || remaining < cents(row)) throw new IllegalArgumentException("请核对原消费日期和剩余可退金额");
+            if (id == original || remaining < cents(row)) throw new IllegalArgumentException("请核对原消费日期和剩余可退报金额");
         }
         if (id == 0) return;
-        try (Cursor refunds = db.rawQuery("SELECT SUM(amount_cents),MIN(date) FROM transactions WHERE kind='退款' AND original_id=?",
+        try (Cursor recoveries = db.rawQuery("SELECT SUM(amount_cents),MIN(date) FROM transactions WHERE kind IN ('退款','报销') AND original_id=?",
                 new String[]{String.valueOf(id)})) {
-            if (!refunds.moveToFirst() || refunds.isNull(0)) return;
-            if (!row.optString("kind").equals("支出") || refunds.getLong(0) > cents(row)
-                    || row.optString("date").substring(0, 10).compareTo(refunds.getString(1).substring(0, 10)) > 0) {
-                throw new IllegalArgumentException("请先检查已关联的退款");
+            if (!recoveries.moveToFirst() || recoveries.isNull(0)) return;
+            if (!kind.equals("支出") || recoveries.getLong(0) > cents(row)
+                    || row.optString("date").substring(0, 10).compareTo(recoveries.getString(1).substring(0, 10)) > 0) {
+                throw new IllegalArgumentException("请先检查已关联的退款或报销");
             }
         }
         JSONArray proposed = row.optJSONArray("splits");
         if (proposed != null && proposed.length() > 0) {
-            try (Cursor refunds = db.rawQuery("SELECT 1 FROM transactions WHERE kind='退款' AND original_id=? LIMIT 1",
+            try (Cursor recoveries = db.rawQuery("SELECT 1 FROM transactions WHERE kind IN ('退款','报销') AND original_id=? LIMIT 1",
                     new String[]{String.valueOf(id)})) {
-                if (refunds.moveToFirst()) throw new IllegalArgumentException("有退款关联的交易不能拆分");
+                if (recoveries.moveToFirst()) throw new IllegalArgumentException("有退款或报销关联的交易不能拆分");
             }
         }
     }
@@ -1020,6 +1068,50 @@ public final class Database extends SQLiteOpenHelper {
         return (String) values.get(0).get("category");
     }
 
+    private long saveInstallmentRows(SQLiteDatabase db, JSONObject input) throws JSONException {
+        int count = input.optInt("installmentCount");
+        long totalCents = cents(input);
+        if (count < 2 || count > 60 || totalCents < count) {
+            throw new IllegalArgumentException("分期期数需为 2 到 60 期，且每期金额至少为 0.01 元");
+        }
+        JSONArray proposedSplits = input.optJSONArray("splits");
+        if (proposedSplits != null && proposedSplits.length() > 0) {
+            throw new IllegalArgumentException("分期消费不能同时拆分明细");
+        }
+        LocalDateTime start;
+        try {
+            String rawDate = input.optString("date").replace(' ', 'T');
+            if (rawDate.length() == 10) start = LocalDate.parse(rawDate).atTime(12, 0);
+            else start = LocalDateTime.parse(rawDate);
+        } catch (DateTimeException invalidDate) {
+            throw new IllegalArgumentException("请检查首期日期");
+        }
+        String plan = UUID.randomUUID().toString();
+        long base = totalCents / count;
+        long createdAt = System.currentTimeMillis();
+        long firstId = 0;
+        DateTimeFormatter storage = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+        for (int index = 0; index < count; index++) {
+            long amount = index == count - 1 ? base + totalCents % count : base;
+            JSONObject part = new JSONObject(input.toString());
+            part.remove("id");
+            part.put("date", start.plusMonths(index).format(storage));
+            part.put("amount", amount / 100.0);
+            part.put("type", "分期消费");
+            part.put("wxId", "");
+            part.put("fallbackKey", "");
+            part.put("installmentPlan", plan);
+            part.put("installmentIndex", index + 1);
+            part.put("installmentCount", count);
+            part.put("installmentTotalCents", totalCents);
+            ContentValues values = transactionValues(db, part);
+            values.put("created_at", createdAt);
+            long id = db.insertOrThrow("transactions", null, values);
+            if (index == 0) firstId = id;
+        }
+        return firstId;
+    }
+
     public long saveTransaction(JSONObject input) throws JSONException {
         SQLiteDatabase db = getWritableDatabase();
         if (!input.has("date")) input.put("date", todayChina());
@@ -1037,10 +1129,35 @@ public final class Database extends SQLiteOpenHelper {
         boolean restoring = input.optBoolean("restore");
         db.beginTransaction();
         try {
+            boolean createInstallment = id == 0 && !restoring && input.optString("kind").equals("支出")
+                    && input.optInt("installmentCount") > 1;
+            if (createInstallment) {
+                id = saveInstallmentRows(db, input);
+                rebuildAllBalances(db);
+                String category = input.optString("category");
+                setPref(db, "lastKind", "支出");
+                setPref(db, "lastCategory", category);
+                setPref(db, "lastAccount", input.optString("account"));
+                if (input.optBoolean("learnRule")) {
+                    learnRule(db, input.optString("merchant"), input.optString("product"), category);
+                }
+                db.setTransactionSuccessful();
+                return id;
+            }
+            if (id > 0 && input.optString("kind").equals("支出") && input.optInt("installmentCount") > 0) {
+                JSONObject existing = transactions(db, "WHERE t.id=?", new String[]{String.valueOf(id)}).optJSONObject(0);
+                if (existing != null && !existing.optString("installmentPlan").isEmpty()) {
+                    // Keep the generated schedule intact when one period is edited.
+                    input.put("installmentPlan", existing.optString("installmentPlan"));
+                    input.put("installmentIndex", existing.optInt("installmentIndex"));
+                    input.put("installmentCount", existing.optInt("installmentCount"));
+                    input.put("installmentTotalCents", moneyCents(existing.optDouble("installmentTotal")));
+                }
+            }
             if (id > 0 && !input.optString("kind").equals("支出") && splitCount(db, id) > 0) {
                 throw new IllegalArgumentException("已拆分交易请先取消拆分");
             }
-            validateRefund(db, input, id);
+            validateRecovery(db, input, id);
             ContentValues values = transactionValues(db, input);
             if (id > 0 && !restoring) {
                 if (db.update("transactions", values, "id=?", new String[]{String.valueOf(id)}) == 0) {
@@ -1120,22 +1237,25 @@ public final class Database extends SQLiteOpenHelper {
                 JSONObject row = transactions(db, "WHERE t.id=?", args).optJSONObject(0);
                 if (row == null) throw new IllegalArgumentException("请重新选择交易");
                 String oldKind = row.optString("kind");
+                if (!row.optString("installmentPlan").isEmpty()) {
+                    throw new IllegalArgumentException("分期交易请单独编辑");
+                }
                 if (field.equals("kind")) {
-                    if (!Arrays.asList("支出", "收入", "收入待确认", "退款", "资金往来", "账户转账").contains(value)) {
+                    if (!Arrays.asList("支出", "收入", "收入待确认", "退款", "报销", "资金往来", "账户转账").contains(value)) {
                         throw new IllegalArgumentException("无法批量修改交易");
                     }
                     if (hasSplits(row) && !value.equals("支出")) {
                         throw new IllegalArgumentException("已拆分交易请单独编辑");
                     }
                     changeBatchKind(row, value, options);
-                    validateRefund(db, row, id);
+                    validateRecovery(db, row, id);
                 } else {
                     if (oldKind.equals("账户转账")) throw new IllegalArgumentException("请单独编辑账户转账");
                     if (hasSplits(row) && field.equals("category")) {
                         throw new IllegalArgumentException("已拆分交易请单独编辑");
                     }
                     if (field.equals("category") && (oldKind.equals("资金往来") || row.optLong("originalId") > 0)) {
-                        throw new IllegalArgumentException("请取消勾选资金往来和已关联的退款");
+                        throw new IllegalArgumentException("请取消勾选资金往来和已关联的退款或报销");
                     }
                     row.put(field, value);
                 }
@@ -1157,8 +1277,8 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     private void changeBatchKind(JSONObject row, String kind, JSONObject options) throws JSONException {
-        if (row.optLong("originalId") > 0 && !kind.equals("退款")) {
-            throw new IllegalArgumentException("请先检查已关联的退款");
+        if (row.optLong("originalId") > 0 && !kind.equals(row.optString("kind"))) {
+            throw new IllegalArgumentException("请先检查已关联的退款或报销");
         }
         row.put("kind", kind);
         if (kind.equals("账户转账")) {
@@ -1175,12 +1295,27 @@ public final class Database extends SQLiteOpenHelper {
         } else if (kind.equals("支出")) {
             row.put("direction", "支出");
         }
-        if (!kind.equals("退款")) row.put("originalId", 0);
+        if (!kind.equals("退款") && !kind.equals("报销")) row.put("originalId", 0);
         if (!validRow(row)) throw new IllegalArgumentException("请检查金额、日期和账户");
     }
 
     public void deleteTransaction(long id) {
         deleteTransactions(new JSONArray().put(id));
+    }
+
+    public void deleteInstallment(String plan) {
+        if (plan == null || plan.trim().isEmpty()) throw new IllegalArgumentException("分期计划不存在");
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            String[] args = {plan.trim()};
+            db.execSQL("DELETE FROM transaction_splits WHERE transaction_id IN " +
+                    "(SELECT id FROM transactions WHERE installment_plan=?)", args);
+            int deleted = db.delete("transactions", "installment_plan=?", args);
+            if (deleted == 0) throw new IllegalArgumentException("分期计划不存在");
+            rebuildAllBalances(db);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
     }
 
     public void deleteTransactions(JSONArray ids) {

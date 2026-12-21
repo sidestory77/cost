@@ -369,7 +369,7 @@ public final class DatabaseTest {
             ledger.saveTransaction(refund);
             throw new AssertionError("Expected a split expense to reject linked refunds");
         } catch (IllegalArgumentException expected) {
-            assertEquals("已拆分交易不能关联退款", expected.getMessage());
+            assertEquals("已拆分交易不能关联退款或报销", expected.getMessage());
         }
         JSONArray ids = new JSONArray().put(splitId);
         try {
@@ -395,7 +395,7 @@ public final class DatabaseTest {
             ledger.saveTransaction(withSplit);
             throw new AssertionError("Expected a refund-linked expense to reject splitting");
         } catch (IllegalArgumentException expected) {
-            assertEquals("有退款关联的交易不能拆分", expected.getMessage());
+            assertEquals("有退款或报销关联的交易不能拆分", expected.getMessage());
         }
     }
 
@@ -543,7 +543,7 @@ public final class DatabaseTest {
                 .put("merchant", "周末出行").put("splits", parts));
 
         String csv = ledger.exportCsv();
-        assertTrue(csv.startsWith("\uFEFF交易编号,交易时间,收支类型,金额,原交易金额,资金方向,交易对方,商品,大类,小类,明细备注,账户,转出账户,转入账户,状态,备注\r\n"));
+        assertTrue(csv.startsWith("\uFEFF交易编号,交易时间,收支类型,金额,原交易金额,资金方向,交易对方,商品,大类,小类,明细备注,账户,转出账户,转入账户,状态,备注,分期,分期总额,可报销,不计入收支预算\r\n"));
         assertTrue(csv.contains("\"咖啡馆, \"\"一号\"\"\""));
         assertTrue(csv.contains(",12.50,12.50,支出,\"咖啡馆, \"\"一号\"\"\",拿铁,餐饮,早餐,,现金"));
         String[] lines = csv.substring(1).split("\r\n");
@@ -560,7 +560,7 @@ public final class DatabaseTest {
 
         JSONObject exported = new JSONObject(ledger.exportJson());
         assertEquals("shizhang-backup", exported.getString("format"));
-        assertEquals(9, exported.getInt("schemaVersion"));
+        assertEquals(11, exported.getInt("schemaVersion"));
         assertTrue(!exported.getString("exportedAt").isEmpty());
         assertEquals(1, exported.getJSONArray("transactions").length());
         assertEquals(1, exported.getJSONArray("accounts").length());
@@ -571,5 +571,85 @@ public final class DatabaseTest {
         assertEquals("拿铁", rule.getString("product"));
         assertEquals("咖啡", rule.getString("category"));
         assertTrue(exported.getString("imageNote").contains("not included"));
+    }
+
+    @Test public void installmentsCreateMonthlyRowsAndFuturePeriodsStayScheduled() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        long firstId = ledger.saveTransaction(expense("", "2099-01-31", 100)
+                .put("wxId", "").put("fallbackKey", "").put("installmentCount", 6));
+        JSONArray rows = new JSONObject(ledger.snapshot("")).getJSONArray("transactions");
+        assertEquals(6, rows.length());
+        String plan = "";
+        double total = 0;
+        for (int index = 0; index < rows.length(); index++) {
+            JSONObject row = rows.getJSONObject(index);
+            if (plan.isEmpty()) plan = row.getString("installmentPlan");
+            assertEquals(plan, row.getString("installmentPlan"));
+            assertEquals(6, row.getInt("installmentCount"));
+            assertEquals(100, row.getDouble("installmentTotal"), 0.001);
+            total += row.getDouble("amount");
+        }
+        assertEquals(100, total, 0.001);
+        assertEquals(1, find(rows, "id", String.valueOf(firstId)).getInt("installmentIndex"));
+        assertEquals(16.66, ledger.totals("2099-01-01", "2099-02-01", "").getDouble("expense"), 0.001);
+        assertEquals(16.70, ledger.totals("2099-06-01", "2099-07-01", "").getDouble("expense"), 0.001);
+        // All six payments are future-dated, so they are visible in reports but not yet deducted.
+        assertBalance("现金", 1000);
+        ledger.deleteInstallment(plan);
+        assertEquals(0, new JSONObject(ledger.snapshot("")).getJSONArray("transactions").length());
+    }
+
+    @Test public void reimbursementOffsetsSpendingWithoutBecomingIncomeAndExclusionKeepsCashFlow() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        try {
+            ledger.saveTransaction(new JSONObject(expense("unlinked-reimbursement", "2026-03-01", 20).toString())
+                    .put("kind", "报销").put("direction", "收入").put("category", ""));
+            throw new AssertionError("Expected manual reimbursement to require the original expense");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("请选择原消费", expected.getMessage());
+        }
+        long purchaseId = ledger.saveTransaction(expense("purchase", "2026-03-01", 100)
+                .put("reimbursable", true));
+        long reimbursementId = ledger.saveTransaction(new JSONObject(expense("reimbursement", "2026-03-02", 60).toString())
+                .put("kind", "报销").put("direction", "收入").put("category", "")
+                .put("originalId", purchaseId));
+
+        JSONObject march = ledger.totals("2026-03-01", "2026-04-01", "");
+        assertEquals(40, march.getDouble("expense"), 0.001);
+        assertEquals(0, march.getDouble("income"), 0.001);
+        assertBalance("现金", 960);
+        assertTrue(transaction("reimbursement").getBoolean("excludeStats") == false);
+        assertTrue(transaction("purchase").getBoolean("reimbursable"));
+
+        JSONObject purchase = transaction("purchase").put("excludeStats", true);
+        ledger.saveTransaction(purchase);
+        assertEquals(0, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
+        assertEquals(0, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("income"), 0.001);
+        assertTrue(transaction("reimbursement").getBoolean("excludeStats"));
+        // Excluding the purchase from statistics does not erase its real account movement.
+        assertBalance("现金", 960);
+
+        // Editing the linked reimbursement must not persist the derived exclusion on the recovery.
+        JSONObject reimbursement = transaction("reimbursement").put("note", "edited while excluded");
+        assertEquals(reimbursementId, ledger.saveTransaction(reimbursement));
+        JSONObject includedPurchase = transaction("purchase").put("excludeStats", false);
+        ledger.saveTransaction(includedPurchase);
+        assertTrue(!transaction("reimbursement").getBoolean("excludeStats"));
+        assertEquals(40, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
+
+        // Refund and reimbursement share one limit and can never recover more than the purchase.
+        try {
+            ledger.saveTransaction(new JSONObject(expense("refund-too-large", "2026-03-03", 40.01).toString())
+                    .put("kind", "退款").put("direction", "收入").put("category", "")
+                    .put("originalId", purchaseId));
+            throw new AssertionError("Expected combined refunds and reimbursements to respect the purchase amount");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("请核对原消费日期和剩余可退报金额", expected.getMessage());
+        }
+        long refundId = ledger.saveTransaction(new JSONObject(expense("refund-remainder", "2026-03-03", 40).toString())
+                .put("kind", "退款").put("direction", "收入").put("category", "")
+                .put("originalId", purchaseId));
+        assertEquals(refundId, transaction("refund-remainder").getLong("id"));
+        assertEquals(0, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("expense"), 0.001);
     }
 }

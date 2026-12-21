@@ -9,7 +9,7 @@
         '月度预算': 'Monthly budget', '保存预算': 'Save budget', '保存': 'Save', '保存账户': 'Save account', '取消': 'Cancel',
         '导入预览': 'Import preview', '新增': 'New', '重复': 'Duplicates', '失败跳过': 'Skipped', '待确认': 'Review', '异常行': 'Errors',
         '确认导入': 'Import', '日期': 'Date', '金额': 'Amount', '分类': 'Category', '交易类型': 'Type', '交易对方': 'Merchant',
-        '商品': 'Item', '备注': 'Note', '请选择': 'Choose', '收入': 'Income', '支出': 'Expense', '退款': 'Refund',
+        '商品': 'Item', '备注': 'Note', '请选择': 'Choose', '收入': 'Income', '支出': 'Expense', '退款': 'Refund', '报销': 'Reimbursement',
         '批量修改': 'Bulk edit', '批量修改类型': 'Change transaction type',
         '改类型': 'Type', '改分类': 'Category', '改账户': 'Account', '删除': 'Delete',
         '搜索交易': 'Search transactions', '清空搜索': 'Clear search', '搜索交易对方、商品、备注、分类、账户或金额': 'Search merchant, item, note, category, account or amount',
@@ -19,6 +19,7 @@
         '批量修改已保存': 'Bulk changes saved', '请选择资金方向': 'Choose a direction', '请重新选择交易': 'Select the transactions again',
         '请单独编辑账户转账': 'Edit transfers separately', '请取消选择账户转账': 'Deselect account transfers',
         '请取消选择资金往来': 'Deselect cash flows', '笔已关联退款需单独编辑': 'Linked refunds need individual editing',
+        '笔请单独编辑': 'transactions must be edited separately',
         '退款必须关联原消费，保存后请逐笔完成关联。已关联退款不能批量选择。': 'Refunds need an original purchase. Link each one after saving. Linked refunds cannot be selected.',
         '转出和转入账户必须不同。': 'Choose two different accounts.', '确认收入后再改为普通收入。': 'Confirm the income before marking it as regular income.',
         '请选择两个不同账户': 'Choose two different accounts', '请先添加账户或分类': 'Add an account or category first',
@@ -77,7 +78,48 @@
         '未识别到金额，请手动填写': 'Amount not found. Enter it manually.',
         '已从截图提取信息，请核对金额、时间和分类后保存。': 'Details were extracted from the screenshot. Check the amount, time, and category before saving.',
         '交易账单（Excel）': 'Transaction ledger (Excel)',
-        '带表头、冻结首行和筛选，金额列可直接在 Excel 或 WPS 中计算。': 'Includes a header, frozen first row, filters, and numeric amount columns for Excel or WPS.'
+        '带表头、冻结首行和筛选，金额列可直接在 Excel 或 WPS 中计算。': 'Includes a header, frozen first row, filters, and numeric amount columns for Excel or WPS.',
+        '语音记账': 'Voice entry', '登记退款': 'Record refund', '登记报销': 'Record reimbursement',
+        '语音输入': 'Voice input', '说出消费内容': 'Say what you spent money on',
+        '例如：昨天在美团买午餐花了二十八块五。': 'For example: lunch at Meituan yesterday cost 28.5 yuan.',
+        '正在准备麦克风…': 'Preparing microphone…', '请开始说话': 'Start speaking', '正在听…': 'Listening…',
+        '正在整理记账内容…': 'Turning speech into an entry…', '点击再说一次': 'Try again',
+        '语音只在本机识别，不会上传录音。': 'Speech is recognized on this device. Recordings are not uploaded.',
+        '此设备没有可用的离线中文语音识别': 'Offline Chinese speech recognition is not available on this device',
+        '需要麦克风权限才能语音记账': 'Microphone permission is needed for voice entry',
+        '没有听清，请再说一次': 'I did not catch that. Please try again.',
+        '等待语音超时，请再说一次': 'Voice input timed out. Please try again.',
+        '此设备尚未安装离线中文语音': 'Offline Chinese speech is not installed on this device',
+        '语音识别没有完成，请再试一次': 'Voice recognition did not finish. Try again.',
+        '无法启动离线语音识别': 'Could not start offline speech recognition',
+        '无法整理语音记账内容': 'Could not prepare the voice entry',
+        '核对语音记账': 'Review voice entry', '已从语音整理信息，请核对后保存。': 'Details were extracted from speech. Check them before saving.',
+        '已识别语音，请核对后保存': 'Speech converted to an entry. Check it and save.', '已删除整个分期计划': 'Installment plan deleted',
+        '未识别到金额，请补充': 'Amount not found. Enter it manually.',
+        '可报销': 'Reimbursable', '标记为可报销消费，收到报销后可一键冲减': 'Mark a purchase as reimbursable and offset it when paid back',
+        '不计入收支预算': 'Exclude from income, spending and budgets',
+        '保留账户流水，但不计入报表、趋势、分类消费和预算': 'Keep the account transaction without counting it in reports, trends, categories or budgets',
+        '分期消费': 'Installment purchase', '分为多期': 'Split into installments',
+        '首期日期': 'First payment date', '期数': 'Number of periods',
+        '每期金额按总额平均分摊，末期会自动补齐分币差额。': 'Payments are split evenly; the final period absorbs any cent difference.',
+        '登记这笔消费的退款': 'Refund this purchase', '登记这笔消费的报销': 'Record reimbursement for this purchase',
+        '关联原消费': 'Original purchase', '退款或报销会沿用原消费的分类': 'Refunds and reimbursements inherit the original category',
+        '请选择原消费': 'Choose the original purchase', '剩余可退报': 'Remaining recoverable',
+        '请核对原消费日期和剩余可退报金额': 'Check the purchase date and remaining recoverable amount',
+        '请先检查已关联的退款或报销': 'Check linked refunds or reimbursements before editing this purchase',
+        '已拆分交易不能关联退款或报销': 'Split purchases cannot be linked to a refund or reimbursement',
+        '有退款或报销关联的交易不能拆分': 'Purchases with a linked refund or reimbursement cannot be split',
+        '分期消费不能同时拆分明细': 'Installment purchases cannot also use split details',
+        '分期期数需为 2 到 60 期，且每期金额至少为 0.01 元': 'Choose 2 to 60 periods, with at least 0.01 yuan per period',
+        '分期交易请单独编辑': 'Edit installment transactions separately',
+        '这笔交易请单独编辑': 'Edit this transaction separately',
+        '每期': 'Each period', '总额': 'Total',
+        '删除整个分期计划吗？': 'Delete the whole installment plan?',
+        '删除后，这个计划的所有期数都会一起移除。': 'All periods in this plan will be removed.',
+        '部分报销': 'Partly reimbursed', '已报销': 'Reimbursed', '待报销': 'Awaiting reimbursement',
+        '报销进度': 'Reimbursement progress', '不计收支': 'Excluded',
+        '本月': 'This month', '共': 'of', '期': 'periods', '首期': 'First',
+        '每期约': 'About', '末期': 'Final'
     };
 
     const labels = {
@@ -263,11 +305,13 @@
         if (el('confirmImport')) native('cancelImport');
         const hasReceipt = !!el('receiptRef');
         const cancelCrop = !!backgroundDraft;
+        const cancelVoice = !!el('voiceStatus');
         const closesBulkForm = !!el('sheet').querySelector('#bulkValue,.bulk-summary');
         if (cancelCrop) {
             backgroundDraft = '';
             native('cancelBackgroundCrop');
         }
+        if (cancelVoice) native('cancelVoiceEntry');
         el('modal').className = 'modal-backdrop';
         el('sheet').innerHTML = '';
         if (closesBulkForm) setBulkActive('');
@@ -524,9 +568,10 @@
         const categories = new Map();
         for (const row of state.transactions) {
             if (row.date < start || row.date >= end) continue;
+            if (row.excludeStats) continue;
             const amount = Math.round(row.amount * 100);
             if (row.kind === '收入' && row.status !== '待确认') income += amount;
-            if (row.kind !== '支出' && !(row.kind === '退款' && row.originalId)) continue;
+            if (row.kind !== '支出' && !((row.kind === '退款' || row.kind === '报销') && row.originalId)) continue;
             if (row.kind === '支出' && Array.isArray(row.splits) && row.splits.length) {
                 for (const part of row.splits) {
                     const partCents = Math.round(Number(part.amount) * 100);
@@ -735,6 +780,22 @@
         toast(trText('选择账单截图'));
         native('pickScreenshot');
     };
+    window.openVoiceEntry = function () {
+        show('<div class="sheet-head"><h2>' + trText('语音记账') + '</h2><button class="close" onclick="closeModal()" aria-label="' + pick('关闭', 'Close') + '">×</button></div>' +
+            '<div class="voice-panel"><div class="voice-orb" aria-hidden="true">◉</div><div class="voice-status" id="voiceStatus">' + trText('正在准备麦克风…') + '</div>' +
+            '<p class="voice-transcript" id="voiceTranscript">' + trText('例如：昨天在美团买午餐花了二十八块五。') + '</p>' +
+            '<p class="voice-privacy">' + trText('语音只在本机识别，不会上传录音。') + '</p></div>' +
+            '<button class="save-btn" id="voiceRetry" hidden onclick="retryVoiceEntry()">' + trText('点击再说一次') + '</button>' +
+            '<button class="secondary-btn" onclick="cancelVoiceEntry()">' + trText('取消') + '</button>');
+        native('startVoiceEntry');
+    };
+    window.retryVoiceEntry = function () {
+        if (el('voiceStatus')) el('voiceStatus').textContent = trText('正在准备麦克风…');
+        if (el('voiceTranscript')) el('voiceTranscript').textContent = trText('例如：昨天在美团买午餐花了二十八块五。');
+        if (el('voiceRetry')) el('voiceRetry').hidden = true;
+        native('startVoiceEntry');
+    };
+    window.cancelVoiceEntry = () => closeModal();
 
     window.accountCard = function (account) {
         return '<button class="account-card" data-account="' + esc(account.name) + '" onclick="openAccount(this.dataset.account)"><span>' + esc(account.name) + '</span><b>' + (account.balance == null ? (currentLanguage() ? 'Not set' : '未设置') : money(account.balance)) + '</b></button>';
@@ -891,9 +952,53 @@
         const matched = names.find(name => name.includes(value) || value.includes(name));
         return matched || state.prefs.lastAccount || '';
     }
+    function recoveryRemainingCents(original, ignoreId) {
+        if (!original || original.kind !== '支出') return 0;
+        const originalCents = Math.round(Number(original.amount || 0) * 100);
+        const recovered = (state.transactions || []).filter(function (row) {
+            return Number(row.originalId) === Number(original.id) && Number(row.id) !== Number(ignoreId || 0)
+                && (row.kind === '退款' || row.kind === '报销');
+        }).reduce((sum, row) => sum + Math.round(Number(row.amount || 0) * 100), 0);
+        return Math.max(0, originalCents - recovered);
+    }
+    function recoveryOriginalOptions(item, kind) {
+        const editingId = Number((item && item.id) || 0);
+        const todayText = entryTime().slice(0, 10);
+        return (state.transactions || []).filter(function (transaction) {
+            return transaction.kind === '支出' && Number(transaction.id) !== editingId
+                && !(Array.isArray(transaction.splits) && transaction.splits.length)
+                && String(transaction.date || '').slice(0, 10) <= todayText
+                && recoveryRemainingCents(transaction, editingId) > 0;
+        }).map(function (transaction) {
+            const remaining = recoveryRemainingCents(transaction, editingId) / 100;
+            const title = transaction.merchant || transaction.product || trText(transaction.category || '支出');
+            const period = transaction.installmentPlan
+                ? ' · ' + transaction.installmentIndex + '/' + transaction.installmentCount + trText('期') : '';
+            return '<option value="' + transaction.id + '">' +
+                esc(title + ' · ' + String(transaction.date).slice(0, 10) + period + ' · ' +
+                    trText('剩余可退报') + ' ' + money(remaining)) + '</option>';
+        }).join('');
+    }
+    function openRecovery(kind, originalId) {
+        const original = (state.transactions || []).find(item => Number(item.id) === Number(originalId || 0));
+        if (original) {
+            const remaining = recoveryRemainingCents(original, 0) / 100;
+            entry({
+                source: kind === '退款' ? 'refund' : 'reimbursement', kind: kind, originalId: original.id,
+                amount: remaining > 0 ? remaining.toFixed(2) : '', date: entryTime(),
+                account: original.account || state.prefs.lastAccount || '', category: original.category || '',
+                merchant: original.merchant || '', product: original.product || '', note: ''
+            });
+        } else {
+            entry({source: kind === '退款' ? 'refund' : 'reimbursement', kind: kind, date: entryTime()});
+        }
+    }
+    window.openRefund = originalId => openRecovery('退款', originalId);
+    window.openReimbursement = originalId => openRecovery('报销', originalId);
     window.entry = function (item) {
         item = item || {};
         const editing = !!item.id;
+        const editingPlan = !!item.installmentPlan;
         if (!editing && !item.category) item.category = state.prefs.lastCategory || '';
         const categories = categorySelectOptions(item.category, '请选择');
         const accounts = state.accounts.map(function (account) {
@@ -902,25 +1007,43 @@
         const transferAccounts = state.accounts.map(function (account) {
             return '<option value="' + esc(account.name) + '">' + esc(account.name) + '</option>';
         }).join('');
-        const types = ['支出', '收入', '退款', '收入待确认', '资金往来', '账户转账'];
+        const types = ['支出', '收入', '退款', '报销', '收入待确认', '资金往来', '账户转账'];
         const kind = item.kind || (state.prefs.lastKind === '收入' ? '收入' : '支出');
         splitDraft = Array.isArray(item.splits) ? item.splits.map(part => ({category: part.category || '', amount: part.amount, note: part.note || ''})) : [];
         splitExpanded = splitDraft.length >= 2;
-        const heading = editing ? (currentLanguage() ? 'Edit' : '编辑') : item.source === 'screenshot' ? trText('核对截图') : (currentLanguage() ? 'Add entry' : '记一笔');
-        const screenshotNotice = item.source === 'screenshot'
-            ? '<p class="screenshot-import-note">' + trText('已从截图提取信息，请核对金额、时间和分类后保存。') + '</p>'
-            : '';
-        show('<div class="sheet-head"><h2>' + heading + '</h2><button class="close" onclick="closeModal()">×</button></div>' + screenshotNotice +
+        const heading = editing ? (editingPlan ? trText('分期消费') + ' · ' + item.installmentIndex + '/' + item.installmentCount : (currentLanguage() ? 'Edit' : '编辑')) :
+            item.source === 'screenshot' ? trText('核对截图') :
+            item.source === 'voice' ? trText('核对语音记账') :
+            item.source === 'refund' ? trText('登记退款') :
+            item.source === 'reimbursement' ? trText('登记报销') : (currentLanguage() ? 'Add entry' : '记一笔');
+        let entryNotice = '';
+        if (item.source === 'screenshot') entryNotice = '<p class="screenshot-import-note">' + trText('已从截图提取信息，请核对金额、时间和分类后保存。') + '</p>';
+        else if (item.source === 'voice') entryNotice = '<p class="screenshot-import-note">' + trText('已从语音整理信息，请核对后保存。') +
+            (item.transcript ? '<br>“' + esc(item.transcript) + '”' : '') + '</p>';
+        else if (item.source === 'refund' || kind === '退款') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
+        else if (item.source === 'reimbursement' || kind === '报销') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
+        else if (editingPlan) entryNotice = '<p class="entry-notice">' + trText('分期') + ' ' + item.installmentIndex + '/' + item.installmentCount +
+            ' · ' + trText('分期总额') + ' ' + money(item.installmentTotal || item.amount) + '</p>';
+        const recoveryButtons = editing && item.kind === '支出' && !(Array.isArray(item.splits) && item.splits.length)
+            && recoveryRemainingCents(item, 0) > 0
+            ? '<div class="recovery-actions"><button class="secondary-btn" onclick="openRefund(' + Number(item.id) + ')">↩ ' + trText('登记退款') + '</button>' +
+              '<button class="secondary-btn" onclick="openReimbursement(' + Number(item.id) + ')">✓ ' + trText('登记报销') + '</button></div>' : '';
+        show('<div class="sheet-head"><h2>' + heading + '</h2><button class="close" onclick="closeModal()">×</button></div>' + entryNotice +
+            '<input type="hidden" id="editingTransactionId" value="' + Number(item.id || 0) + '"><input type="hidden" id="editingPlan" value="' + esc(item.installmentPlan || '') + '">' +
             '<div class="quick-amount">' +
-            '<input class="amount-input" id="amount" type="number" step=".01" inputmode="decimal" placeholder="0.00" value="' + (item.amount || '') + '" oninput="updateSplitSummary()">' +
+            '<input class="amount-input" id="amount" type="number" step=".01" inputmode="decimal" placeholder="0.00" value="' + (item.amount || '') + '" oninput="updateSplitSummary();updateInstallmentPreview()">' +
             '<button class="save-btn" id="saveEntryButton" onclick="saveEntry(' + Number(item.id || 0) + ')">' + (currentLanguage() ? 'Save' : '保存') + '</button>' +
             '</div>' +
-            '<div class="field"><label>' + (currentLanguage() ? 'Transaction type' : '交易类型') + '</label><select id="kind" onchange="updateEntryKindFields()">' + types.map(function (type) { return '<option value="' + type + '" ' + (kind === type ? 'selected' : '') + '>' + trText(type) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="field"><label>' + (currentLanguage() ? 'Transaction type' : '交易类型') + '</label><select id="kind" onchange="updateEntryKindFields()" ' + (editingPlan ? 'disabled' : '') + '>' + types.map(function (type) { return '<option value="' + type + '" ' + (kind === type ? 'selected' : '') + '>' + trText(type) + '</option>'; }).join('') + '</select></div>' +
             '<div class="field-grid"><div class="field"><label>' + (currentLanguage() ? 'Category' : '分类') + '</label><select id="category">' + categories + '</select></div><div class="field"><label>' + (currentLanguage() ? 'Account' : '账户') + '</label><select id="account"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + accounts + '</select></div></div>' +
             '<div id="splitSection" class="split-section"></div>' +
             '<div id="transferFields" style="display:none"><div class="field"><label>' + (currentLanguage() ? 'From account' : '转出账户') + '</label><select id="fromAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div><div class="field"><label>' + (currentLanguage() ? 'To account' : '转入账户') + '</label><select id="toAccount"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + transferAccounts + '</select></div></div>' +
-            '<div class="field" id="refundOriginalField" style="display:none"><label>' + (currentLanguage() ? 'Original expense' : '关联原消费') + '</label><select id="refundOriginal" onchange="selectRefundOriginal()"><option value="">' + (currentLanguage() ? 'Choose' : '请选择') + '</option>' + state.transactions.filter(function (transaction) { return transaction.kind === '支出' && transaction.id !== item.id && !(Array.isArray(transaction.splits) && transaction.splits.length); }).map(function (transaction) { return '<option value="' + transaction.id + '">' + esc((transaction.merchant || transaction.type) + ' · ' + transaction.date.slice(0, 10) + ' · ' + money(transaction.amount)) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="field" id="refundOriginalField" style="display:none"><label>' + (currentLanguage() ? 'Original expense' : '关联原消费') + '</label><select id="refundOriginal" onchange="selectRefundOriginal()"><option value="">' + trText('请选择原消费') + '</option>' + recoveryOriginalOptions(item, kind) + '</select>' +
+            '<p class="settings-note" style="margin:6px 0 0">' + trText('退款或报销会沿用原消费的分类') + '</p></div>' +
             '<div class="field" id="flowDirectionField" style="display:none"><label>' + (currentLanguage() ? 'Direction' : '资金方向') + '</label><select id="flowDirection"><option value="中性">' + pick('中性', 'Neutral') + '</option><option value="支出">' + (currentLanguage() ? 'Outflow' : '支出') + '</option><option value="收入">' + (currentLanguage() ? 'Inflow' : '收入') + '</option></select></div>' +
+            (!editingPlan ? '<div class="installment-box" id="installmentSection" hidden><label class="option-toggle"><input id="installmentEnabled" type="checkbox" onchange="updateInstallmentPreview()"><span><b>' + trText('分期消费') + '</b><small>' + trText('每期金额按总额平均分摊，末期会自动补齐分币差额。') + '</small></span></label><div id="installmentFields" hidden><div class="installment-row"><label>' + trText('期数') + '<input id="installmentCount" type="number" min="2" max="60" step="1" value="6" inputmode="numeric" oninput="updateInstallmentPreview()"></label></div><p class="installment-preview" id="installmentPreview"></p></div></div>' : '') +
+            '<div class="entry-options"><label class="option-toggle" id="reimbursableField"><input id="reimbursable" type="checkbox" ' + (item.reimbursable ? 'checked' : '') + '><span><b>' + trText('可报销') + '</b><small>' + trText('标记为可报销消费，收到报销后可一键冲减') + '</small></span></label>' +
+            '<label class="option-toggle" id="excludeStatsField"><input id="excludeStats" type="checkbox" ' + (item.excludeStats ? 'checked' : '') + '><span><b>' + trText('不计入收支预算') + '</b><small>' + trText('保留账户流水，但不计入报表、趋势、分类消费和预算') + '</small></span></label></div>' +
             '<div class="field"><label>' + pick('时间', 'Date and time') + '</label><input id="date" type="datetime-local" step="1" value="' + esc(entryTime(item.date)) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Merchant' : '交易对方') + '</label><input id="merchant" value="' + esc(item.merchant) + '"></div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Item' : '商品') + '</label><input id="product" value="' + esc(item.product) + '"></div>' +
@@ -928,6 +1051,7 @@
             '<div class="field"><label><input id="learn" type="checkbox" checked> ' + (currentLanguage() ? 'Remember this merchant + item rule' : '记住“交易对方 + 商品”分类规则') + '</label></div>' +
             '<div id="receiptPreview">' + (item.receiptUri ? '<img alt="Receipt" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(item.receiptUri) + '" style="max-width:100%;max-height:140px;border-radius:12px">' : '') + '</div>' +
             '<input type="hidden" id="receiptRef" value="' + esc(item.receiptUri || '') + '"><button class="secondary-btn" onclick="chooseReceipt()">＋ ' + (currentLanguage() ? 'Add receipt image' : '添加小票图片') + '</button>' +
+            recoveryButtons +
             (editing ? '<button class="secondary-btn" style="color:var(--red)" onclick="deleteCurrent(' + Number(item.id) + ')">' + (currentLanguage() ? 'Delete transaction' : '删除这笔交易') + '</button>' : ''));
         document.getElementById('account').value = editing ? item.account : (item.account || state.prefs.lastAccount || '');
         document.getElementById('fromAccount').value = item.fromAccount || item.account || state.prefs.lastAccount || '';
@@ -937,22 +1061,63 @@
         document.getElementById('flowDirection').value = savedDirection === '中性' ? '中性' : savedDirection.includes('收入') ? '收入' : '支出';
         updateEntryKindFields();
         renderSplitEditor();
-        if (!editing) el('amount').focus({preventScroll: true});
+        if (!editing && !item.amount) el('amount').focus({preventScroll: true});
     };
 
     window.updateEntryKindFields = function () {
-        const isTransfer = document.getElementById('kind').value === '账户转账';
-        const isCashFlow = document.getElementById('kind').value === '资金往来';
-        const isRefund = document.getElementById('kind').value === '退款';
+        const kind = document.getElementById('kind').value;
+        const isTransfer = kind === '账户转账';
+        const isCashFlow = kind === '资金往来';
+        const isRecovery = kind === '退款' || kind === '报销';
+        const editingPlan = !!el('editingPlan').value;
         document.getElementById('transferFields').style.display = isTransfer ? 'block' : 'none';
-        document.getElementById('refundOriginalField').style.display = isRefund ? 'block' : 'none';
-        document.getElementById('category').parentElement.style.display = isTransfer || isRefund || isCashFlow ? 'none' : '';
+        document.getElementById('refundOriginalField').style.display = isRecovery ? 'block' : 'none';
+        document.getElementById('category').parentElement.style.display = isTransfer || isRecovery || isCashFlow ? 'none' : '';
         document.getElementById('account').parentElement.style.display = isTransfer ? 'none' : '';
-        el('learn').closest('.field').style.display = el('kind').value === '支出' ? '' : 'none';
+        el('learn').closest('.field').style.display = kind === '支出' ? '' : 'none';
         el('flowDirectionField').style.display = isCashFlow ? 'block' : 'none';
+        el('reimbursableField').style.display = kind === '支出' ? '' : 'none';
+        el('excludeStatsField').style.display = isRecovery ? 'none' : '';
+        const installmentSection = el('installmentSection');
+        if (installmentSection) {
+            installmentSection.hidden = !!Number(el('editingTransactionId').value) || kind !== '支出';
+            if (installmentSection.hidden) el('installmentEnabled').checked = false;
+        }
         const splitSection = document.getElementById('splitSection');
-        if (splitSection) splitSection.hidden = el('kind').value !== '支出';
-        if (splitSection && el('kind').value === '支出') renderSplitEditor();
+        const installmentActive = !!el('installmentEnabled') && el('installmentEnabled').checked;
+        if (splitSection) splitSection.hidden = kind !== '支出' || editingPlan || installmentActive;
+        if (splitSection && kind === '支出' && !editingPlan && !installmentActive) renderSplitEditor();
+        updateInstallmentPreview();
+    };
+
+    window.updateInstallmentPreview = function () {
+        const section = el('installmentSection');
+        if (!section) return;
+        const enabled = el('installmentEnabled').checked && el('kind').value === '支出';
+        if (enabled && splitExpanded) {
+            el('installmentEnabled').checked = false;
+            toast(trText('分期消费不能同时拆分明细'), true);
+            el('splitSection').hidden = false;
+            return;
+        }
+        el('installmentFields').hidden = !enabled;
+        el('splitSection').hidden = el('kind').value !== '支出' || !!el('editingPlan').value || enabled;
+        if (!enabled) {
+            el('installmentPreview').textContent = '';
+            return;
+        }
+        const count = Number(el('installmentCount').value);
+        const total = decimalCents(el('amount').value);
+        if (!Number.isInteger(count) || count < 2 || count > 60 || !(total >= count)) {
+            el('installmentPreview').textContent = trText('分期期数需为 2 到 60 期，且每期金额至少为 0.01 元');
+            return;
+        }
+        const base = Math.floor(total / count);
+        const last = base + total % count;
+        const text = total % count === 0
+            ? trText('每期约') + ' ' + money(base / 100) + ' · ' + trText('共') + ' ' + count + ' ' + trText('期')
+            : trText('每期约') + ' ' + money(base / 100) + ' · ' + trText('末期') + ' ' + money(last / 100) + ' · ' + trText('共') + ' ' + count + ' ' + trText('期');
+        el('installmentPreview').textContent = text;
     };
 
     window.selectRefundOriginal = function () {
@@ -962,6 +1127,10 @@
         if (!original) return;
         document.getElementById('category').value = original.category || '';
         if (original.account) el('account').value = original.account;
+        if (!el('merchant').value) el('merchant').value = original.merchant || '';
+        if (!el('product').value) el('product').value = original.product || original.category || '';
+        const remaining = recoveryRemainingCents(original, Number(el('editingTransactionId').value || 0)) / 100;
+        if (remaining > 0) el('amount').value = remaining.toFixed(2);
     };
 
     window.saveEntry = function (id) {
@@ -970,14 +1139,29 @@
         const old = state.transactions.find(t => t.id === id) || {};
         const kind = el('kind').value;
         const transfer = kind === '账户转账';
+        const recovery = kind === '退款' || kind === '报销';
         const amount = el('amount');
         if (!amount.checkValidity() || Number(amount.value) <= 0) {
             return toast(pick('请填写正数金额，最多两位小数', 'Enter a positive amount with up to two decimals'), true);
         }
+        const amountCents = decimalCents(amount.value);
+        const installmentEnabled = !id && kind === '支出' && !!el('installmentEnabled') && el('installmentEnabled').checked;
+        const installmentCount = installmentEnabled ? Number(el('installmentCount').value) : 0;
+        if (installmentEnabled && (!Number.isInteger(installmentCount) || installmentCount < 2 || installmentCount > 60 || amountCents < installmentCount)) {
+            return toast(trText('分期期数需为 2 到 60 期，且每期金额至少为 0.01 元'), true);
+        }
+        if (installmentEnabled && splitDraft.length) return toast(trText('分期消费不能同时拆分明细'), true);
         const from = el('fromAccount').value, to = el('toAccount').value;
         if (transfer && (!from || !to || from === to)) return toast(pick('请选择两个不同账户', 'Choose two different accounts'), true);
         if (kind !== '支出' && splitDraft.length) return toast(trText('请先取消拆分'), true);
-        const splits = kind === '支出' ? validatedSplits(amount.value) : [];
+        const originalId = recovery ? Number(el('refundOriginal').value || 0) : 0;
+        if (recovery && originalId <= 0) return toast(trText('请选择原消费'), true);
+        if (originalId > 0) {
+            const original = state.transactions.find(item => Number(item.id) === originalId);
+            const remaining = recoveryRemainingCents(original, id);
+            if (!original || amountCents > remaining) return toast(trText('请核对原消费日期和剩余可退报金额'), true);
+        }
+        const splits = kind === '支出' && !installmentEnabled ? validatedSplits(amount.value) : [];
         if (!Array.isArray(splits)) return toast(trText(splits.error), true);
         let date = el('date').value;
         if (!date) return toast(pick('请选择日期', 'Choose a date'), true);
@@ -989,9 +1173,12 @@
             fromAccount: transfer ? from : '', toAccount: transfer ? to : '',
             merchant: el('merchant').value, product: el('product').value, note: el('note').value,
             learnRule: el('learn').checked && old.category !== el('category').value,
-            originalId: kind === '退款' ? Number(el('refundOriginal').value) : 0,
+            originalId: originalId,
             direction: kind === '资金往来' ? el('flowDirection').value : old.direction || '',
-            receiptUri: el('receiptRef').value, splits: splits
+            receiptUri: el('receiptRef').value, splits: splits,
+            installmentCount: installmentEnabled ? installmentCount : (old.installmentCount || 0),
+            reimbursable: kind === '支出' && el('reimbursable').checked,
+            excludeStats: el('excludeStats').checked
         });
         button.disabled = !!window.Ledger;
         native('saveTransaction', JSON.stringify(value));
@@ -1000,7 +1187,15 @@
     window.deleteCurrent = function (id) {
         if (pendingDelete || restoring || el('saveEntryButton').disabled) return;
         const item = state.transactions.find(t => t.id === id);
-        if (!item || !confirm(pick('确定删除这笔交易吗？', 'Delete this transaction?'))) return;
+        if (!item) return;
+        if (item.installmentPlan) {
+            const message = trText('删除整个分期计划吗？') + ' ' + item.installmentIndex + '/' + item.installmentCount + ' · ' + trText('删除后，这个计划的所有期数都会一起移除。');
+            if (!confirm(message)) return;
+            closeModal();
+            native('deleteInstallment', item.installmentPlan);
+            return;
+        }
+        if (!confirm(pick('确定删除这笔交易吗？', 'Delete this transaction?'))) return;
         pendingDelete = item;
         closeModal();
         native('deleteTransaction', id);
@@ -1029,9 +1224,13 @@
 
     function txCard(row, selectable) {
         const selected = selectable && selection.has(row.id);
-        const incoming = ['收入', '收入待确认', '退款'].includes(row.kind) || (row.kind === '资金往来' && row.direction === '收入');
+        const incoming = ['收入', '收入待确认', '退款', '报销'].includes(row.kind) || (row.kind === '资金往来' && row.direction === '收入');
         const outgoing = row.kind === '支出' || (row.kind === '资金往来' && row.direction === '支出');
-        const badge = row.status || (!row.complete ? '待完善' : '');
+        const badges = [];
+        if (row.status || !row.complete) badges.push(row.status || '待完善');
+        if (row.installmentPlan) badges.push(row.installmentIndex + '/' + row.installmentCount + ' ' + trText('期'));
+        if (row.excludeStats) badges.push(trText('不计收支'));
+        const badge = badges.join(' · ');
         const parts = row.kind === '支出' && Array.isArray(row.splits) ? row.splits : [];
         const hasSplits = parts.length > 0;
         const account = row.kind === '账户转账' ? row.fromAccount + ' → ' + row.toAccount : row.account || trText('账户待确认');
@@ -1040,13 +1239,24 @@
         const details = [];
         if (row.product && row.product !== title) details.push(pick('商品 ', 'Item ') + row.product);
         if (row.note) details.push(pick('备注 ', 'Note ') + row.note);
-        if (row.type && row.type !== row.kind) details.push(pick('类型 ', 'Type ') + trText(row.type));
+        if (row.type && row.type !== row.kind && !row.installmentPlan) details.push(pick('类型 ', 'Type ') + trText(row.type));
+        if (row.installmentPlan) details.push(trText('分期消费') + ' ' + row.installmentIndex + '/' + row.installmentCount + ' · ' +
+            trText('每期') + ' ' + money(row.amount) + ' · ' + trText('总额') + ' ' + money(row.installmentTotal || row.amount));
         if (row.kind === '资金往来' && row.direction) details.push(pick('方向 ', 'Direction ') + trText(row.direction));
         if (row.kind === '账户转账') details.push(pick('转账 ', 'Transfer ') + row.fromAccount + ' → ' + row.toAccount);
-        if (row.kind === '退款' && row.originalId) {
+        if ((row.kind === '退款' || row.kind === '报销') && row.originalId) {
             const original = state.transactions.find(transaction => Number(transaction.id) === Number(row.originalId));
             details.push(pick('关联原消费 ', 'Original ') + (original ? [original.merchant || original.product || trText('支出'), original.date.slice(0, 10), money(original.amount)].join(' · ') : '#' + row.originalId));
         }
+        const linkedReimbursements = row.kind === '支出'
+            ? state.transactions.filter(transaction => transaction.kind === '报销' && Number(transaction.originalId) === Number(row.id))
+            : [];
+        if (row.kind === '支出' && (row.reimbursable || linkedReimbursements.length)) {
+            const reimbursed = linkedReimbursements.reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
+            const progress = reimbursed <= 0 ? trText('待报销') : reimbursed + 0.00001 >= Number(row.amount) ? trText('已报销') : trText('部分报销');
+            details.push(trText('报销进度') + ' ' + money(reimbursed) + ' / ' + money(row.amount) + ' · ' + progress);
+        }
+        if (row.excludeStats) details.push(trText('不计入收支预算'));
         const iconCategory = hasSplits ? parts[0].category : row.category;
         const icon = selectable && choosing ? (selected ? '✓' : '') : categoryIcon(iconCategory);
         const tone = categoryTone(iconCategory);
@@ -1059,7 +1269,7 @@
         const rowClass = 'tx' + (selected ? ' selected' : '') + (!selectableRow && choosing ? ' tx-unselectable' : '');
         return '<div class="' + rowClass + '" onclick="' + action + '">' +
             (selectable ? '<button class="tx-icon" data-tone="' + tone + '" aria-label="' + pick('选择', 'Select') + '" aria-pressed="' + selected + '" ' +
-            (selectableRow ? 'onclick="event.stopPropagation();toggleSelect(' + row.id + ')"' : 'disabled title="' + trText('笔已关联退款需单独编辑') + '"') + '>' + icon + '</button>' : '<div class="tx-icon" data-tone="' + tone + '">' + icon + '</div>') +
+            (selectableRow ? 'onclick="event.stopPropagation();toggleSelect(' + row.id + ')"' : 'disabled title="' + trText('这笔交易请单独编辑') + '"') + '>' + icon + '</button>' : '<div class="tx-icon" data-tone="' + tone + '">' + icon + '</div>') +
             '<div class="tx-info"><div class="tx-name">' + esc(title) + '</div><div class="tx-detail">' + esc(label + ' · ' + account) + '</div>' +
             splitHtml +
             (details.length ? '<div class="tx-extra">' + details.map(value => '<div>' + esc(value) + '</div>').join('') + '</div>' : '') +
@@ -1075,7 +1285,7 @@
     function bulkSelectedRows() {
         return Array.from(selection).map(id => state.transactions.find(row => row.id === id)).filter(Boolean);
     }
-    function isBulkEligible(row) { return !(row.kind === '退款' && Number(row.originalId) > 0); }
+    function isBulkEligible(row) { return !row.installmentPlan && !(Number(row.originalId) > 0); }
     function normalizeSearch(value) { return String(value || '').trim().toLocaleLowerCase(); }
     function categorySearchTerms(name) {
         if (!name) return [];
@@ -1085,7 +1295,7 @@
     function matchesSearch(row) {
         const words = normalizeSearch(txQuery).split(/\s+/).filter(Boolean);
         if (!words.length) return true;
-        const related = row.kind === '退款' && row.originalId
+        const related = (row.kind === '退款' || row.kind === '报销') && row.originalId
             ? state.transactions.find(transaction => Number(transaction.id) === Number(row.originalId))
             : null;
         const splitFields = (Array.isArray(row.splits) ? row.splits : []).flatMap(function (part) {
@@ -1108,11 +1318,13 @@
         if (filter === '待确认') return ['待确认','账户待确认'].includes(row.status);
         if (filter === '待完善') return !row.complete || row.status === '待完善';
         if (filter === '账户待确认') return row.status === filter;
+        if (filter === '分期') return !!row.installmentPlan;
+        if (filter === '不计收支') return !!row.excludeStats;
         return row.kind === filter;
     }
     function matchesTransaction(row) { return matchesFilter(row) && matchesSearch(row); }
     function renderTransactions() {
-        const filters = ['全部','待确认','账户待确认','待完善','支出','收入','收入待确认','退款','资金往来','账户转账'];
+        const filters = ['全部','待确认','账户待确认','待完善','支出','收入','收入待确认','退款','报销','资金往来','账户转账','分期','不计收支'];
         const hasDates = !!(transactionFrom || transactionTo);
         el('transactionDates').classList.toggle('active', hasDates);
         el('transactionDates').textContent = pick('交易时间', 'Dates');
@@ -1148,15 +1360,15 @@
         el('selectResults').hidden = !choosing || !eligible.length;
         el('selectResults').textContent = eligible.length && eligible.every(row => selection.has(row.id))
             ? trText('取消全选') : trText('全选匹配项') + ' · ' + eligible.length;
-        const linkedRefunds = rows.length - eligible.length;
+        const lockedRows = rows.length - eligible.length;
         el('selectHint').textContent = choosing && !selection.size
             ? trText('请先勾选要修改的交易')
             : selection.size
             ? trText('已选择') + ' ' + selection.size + ' / ' + rows.length + ' ' + trText('笔') +
-                (linkedRefunds ? ' · ' + linkedRefunds + ' ' + trText('笔已关联退款需单独编辑') : '') +
+                (lockedRows ? ' · ' + lockedRows + ' ' + trText('笔请单独编辑') : '') +
                 (hasTransfer ? ' · ' + trText('账户转账可改类型或删除，改分类和账户前请取消勾选。') : '')
             : rows.length + ' ' + trText('匹配笔数') +
-                (linkedRefunds ? ' · ' + linkedRefunds + ' ' + trText('笔已关联退款需单独编辑') : '') +
+                (lockedRows ? ' · ' + lockedRows + ' ' + trText('笔请单独编辑') : '') +
                 (hasTransfer ? ' · ' + trText('账户转账可改类型或删除，改分类和账户前请取消勾选。') : '');
     }
     function dateSheet(title, from, to, apply, optional = false) {
@@ -1223,7 +1435,7 @@
     };
     window.toggleSelect = function (id) {
         const row = state.transactions.find(item => item.id === Number(id));
-        if (!row || !isBulkEligible(row)) return toast(trText('笔已关联退款需单独编辑'), true);
+        if (!row || !isBulkEligible(row)) return toast(trText('这笔交易请单独编辑'), true);
         choosing = true;
         if (selection.has(row.id)) selection.delete(row.id);
         else selection.add(row.id);
@@ -1287,7 +1499,7 @@
         }
         const values = field === 'account' ? state.accounts.map(item => item.name) :
             field === 'category' ? state.categories.map(item => item.name) :
-            ['支出','收入','收入待确认','退款','资金往来','账户转账'];
+            ['支出','收入','收入待确认','退款','报销','资金往来','账户转账'];
         if (!values.length) return toast(trText('请先添加账户或分类'), true);
         const shared = value => rows.every(row => row[value] === rows[0][value]) ? rows[0][value] : '';
         const accountOptions = (id, label, value) => '<div class="field"><label>' + trText(label) + '</label><select id="' + id + '"><option value="">' + trText('请选择') + '</option>' +
@@ -1322,6 +1534,7 @@
         el('bulkTransfer').hidden = kind !== '账户转账';
         const help = {
             '退款': pick('退款必须关联原消费，保存后请逐笔完成关联。已关联退款不能批量选择。', 'Refunds need an original purchase. Link each one after saving. Linked refunds cannot be selected.'),
+            '报销': pick('报销同样需要关联原消费，并会自动冲减消费而不计作收入。', 'Reimbursements need an original purchase and offset spending without becoming income.'),
             '账户转账': pick('转出和转入账户必须不同。', 'Choose two different accounts.'),
             '收入待确认': pick('确认收入后再改为普通收入。', 'Confirm the income before marking it as regular income.')
         };
@@ -1796,7 +2009,7 @@
         const known = state.accounts.slice();
         if (value.account && !known.some(a => a.name === value.account)) known.push({name: value.account});
         const accounts = known.map(function (item) { return '<option value="' + esc(item.name) + '">' + esc(item.name) + '</option>'; }).join('');
-        const kinds = ['支出','收入','收入待确认','退款','资金往来'];
+        const kinds = ['支出','收入','收入待确认','退款','报销','资金往来'];
         show('<div class="sheet-head"><h2>' + (en ? 'Fix imported row' : '修正导入行') + '</h2><button class="close" onclick="closeModal()">×</button></div><p class="settings-note">' + (descriptions[value.error] || descriptions.format) + '</p><div class="field"><label>' + (en ? 'Date' : '交易时间') + '</label><input id="fix-date" type="datetime-local" step="1" value="' + esc((value.date || '').replace(' ', 'T').slice(0,19)) + '"></div><div class="field"><label>' + (en ? 'Amount' : '金额（元）') + '</label><input id="fix-amount" inputmode="decimal" type="number" step=".01" value="' + esc(value.amount || '') + '"></div><div class="field"><label>' + (en ? 'Transaction type' : '收支类型') + '</label><select id="fix-kind">' + kinds.map(function (kind) { return '<option value="' + kind + '" ' + (value.kind === kind ? 'selected' : '') + '>' + trText(kind) + '</option>'; }).join('') + '</select></div><div class="field"><label>' + (en ? 'Category' : '分类') + '</label><select id="fix-category">' + categories + '</select></div><div class="field"><label>' + (en ? 'Account' : '账户') + '</label><select id="fix-account"><option value="">' + (en ? 'To confirm' : '账户待确认') + '</option>' + accounts + '</select></div><button class="save-btn" onclick="saveErrorRow()">' + (en ? 'Save corrected row' : '修正并保存') + '</button>');
         document.getElementById('fix-date').value = (value.date || '').replace(' ', 'T').slice(0,19);
         document.getElementById('fix-category').value = value.category || '';
@@ -1952,6 +2165,40 @@
                 toast(trText(draft.amount ? '已识别截图，请核对后保存' : '未识别到金额，请手动填写'));
                 break;
             }
+            case 'voiceListening':
+            case 'voiceReady':
+                if (!el('voiceStatus')) break;
+                el('voiceStatus').textContent = trText('请开始说话');
+                break;
+            case 'voiceCapturing':
+                if (!el('voiceStatus')) break;
+                el('voiceStatus').textContent = trText('正在听…');
+                break;
+            case 'voicePartial':
+                if (!el('voiceStatus')) break;
+                el('voiceStatus').textContent = trText('正在听…');
+                el('voiceTranscript').textContent = '“' + value + '”';
+                break;
+            case 'voiceProcessing':
+                if (!el('voiceStatus')) break;
+                el('voiceStatus').textContent = trText('正在整理记账内容…');
+                break;
+            case 'voiceError':
+                if (!el('voiceStatus')) break;
+                el('voiceStatus').textContent = trText(value);
+                el('voiceTranscript').textContent = trText('点击再说一次');
+                el('voiceRetry').hidden = false;
+                toast(trText(value), true);
+                break;
+            case 'voiceParsed': {
+                if (!el('voiceStatus')) break;
+                const draft = JSON.parse(value);
+                draft.category = resolveScreenshotCategory(draft.category);
+                draft.account = draft.account || state.prefs.lastAccount || '';
+                entry(draft);
+                toast(trText(draft.amount ? '已识别语音，请核对后保存' : '未识别到金额，请补充'));
+                break;
+            }
             case 'report': {
                 const data = JSON.parse(value);
                 if (page === 'reports' && currentReport === JSON.stringify([data.from, data.to, data.selectedCategory])) renderReport(data);
@@ -1966,6 +2213,9 @@
                 if (pendingDelete) deleted.push(pendingDelete);
                 pendingDelete = null;
                 showUndoDelete();
+                break;
+            case 'installmentDeleted':
+                toast(pick('已删除整个分期计划', 'Installment plan deleted'));
                 break;
             case 'batchDeleted':
                 bulkSubmitting = false;

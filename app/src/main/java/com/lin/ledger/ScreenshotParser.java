@@ -232,7 +232,7 @@ final class ScreenshotParser {
         return value.length() <= 60 ? value : value.substring(0, 60);
     }
 
-    private static String suggestCategory(String text) {
+    static String suggestCategory(String text) {
         String value = text == null ? "" : text.toLowerCase(Locale.ROOT);
         String[][] rules = {
                 {"餐饮", "早餐|午餐|晚餐|夜宵|饭店|餐厅|餐饮|食堂|外卖|美团外卖|饿了么|咖啡|奶茶|面包|蛋糕|火锅|烧烤|小吃|面馆|粉店|快餐|肯德基|肯德|麦当劳|星巴克|瑞幸|蜜雪"},

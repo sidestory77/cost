@@ -3,6 +3,7 @@ package com.lin.ledger;
 import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -12,6 +13,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -30,6 +34,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.InputStream;
@@ -50,6 +55,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_JSON = 55;
     private static final int EXPORT_XLSX = 56;
     private static final int PICK_SCREENSHOT = 57;
+    private static final int RECORD_AUDIO_FOR_VOICE = 58;
     private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
     private static final String APP_URL = "file:///android_asset/index.html";
@@ -68,6 +74,8 @@ public final class MainActivity extends Activity {
     private volatile String pendingExportName;
     private volatile String pendingExportMime;
     private volatile String pendingExportKind;
+    private SpeechRecognizer speechRecognizer;
+    private boolean voicePermissionPending;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -158,7 +166,123 @@ public final class MainActivity extends Activity {
         if (requestCode == POST_BUDGET_NOTIFICATIONS && pageReady && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             runTask(this::sendSnapshot);
+        } else if (requestCode == RECORD_AUDIO_FOR_VOICE) {
+            boolean requestStillOpen = voicePermissionPending;
+            voicePermissionPending = false;
+            if (requestStillOpen && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startOnDeviceRecognition();
+            } else if (requestStillOpen) {
+                send("voiceError", "需要麦克风权限才能语音记账");
+            }
         }
+    }
+
+    private void requestVoiceEntry() {
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            send("voiceError", "此设备没有可用的离线中文语音识别");
+            return;
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            voicePermissionPending = true;
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, RECORD_AUDIO_FOR_VOICE);
+            return;
+        }
+        startOnDeviceRecognition();
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startOnDeviceRecognition() {
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            send("voiceError", "此设备没有可用的离线中文语音识别");
+            return;
+        }
+        destroySpeechRecognizer();
+        try {
+            speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            speechRecognizer.setRecognitionListener(new VoiceListener());
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "zh-CN");
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            speechRecognizer.startListening(intent);
+            send("voiceListening", "");
+        } catch (RuntimeException unavailable) {
+            destroySpeechRecognizer();
+            send("voiceError", "无法启动离线语音识别");
+        }
+    }
+
+    private void destroySpeechRecognizer() {
+        SpeechRecognizer current = speechRecognizer;
+        speechRecognizer = null;
+        if (current != null) current.destroy();
+    }
+
+    private void cancelVoiceRecognition() {
+        voicePermissionPending = false;
+        destroySpeechRecognizer();
+    }
+
+    private String firstSpeechResult(Bundle results) {
+        if (results == null) return "";
+        java.util.ArrayList<String> values = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        return values == null || values.isEmpty() || values.get(0) == null ? "" : values.get(0);
+    }
+
+    private void sendVoiceDraft(String text) {
+        VoiceEntryParser.Draft draft = VoiceEntryParser.parse(text,
+                java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        try {
+            JSONObject result = new JSONObject();
+            result.put("source", "voice");
+            result.put("transcript", draft.transcript);
+            result.put("amount", draft.amount);
+            result.put("date", draft.date);
+            result.put("kind", draft.kind);
+            result.put("merchant", draft.merchant);
+            result.put("product", draft.product);
+            result.put("category", draft.category);
+            result.put("recognized", !text.trim().isEmpty());
+            send("voiceParsed", result.toString());
+        } catch (JSONException impossible) {
+            send("voiceError", "无法整理语音记账内容");
+        }
+    }
+
+    private final class VoiceListener implements RecognitionListener {
+        @Override public void onReadyForSpeech(Bundle params) { send("voiceReady", ""); }
+        @Override public void onBeginningOfSpeech() { send("voiceCapturing", ""); }
+        @Override public void onRmsChanged(float rmsDb) { }
+        @Override public void onBufferReceived(byte[] buffer) { }
+        @Override public void onEndOfSpeech() { send("voiceProcessing", ""); }
+
+        @Override public void onError(int error) {
+            destroySpeechRecognizer();
+            String message;
+            if (error == SpeechRecognizer.ERROR_NO_MATCH) message = "没有听清，请再说一次";
+            else if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) message = "等待语音超时，请再说一次";
+            else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) message = "需要麦克风权限才能语音记账";
+            else if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                message = "此设备尚未安装离线中文语音";
+            else message = "语音识别没有完成，请再试一次";
+            send("voiceError", message);
+        }
+
+        @Override public void onResults(Bundle results) {
+            String text = firstSpeechResult(results);
+            destroySpeechRecognizer();
+            if (text.trim().isEmpty()) send("voiceError", "没有听清，请再说一次");
+            else sendVoiceDraft(text);
+        }
+
+        @Override public void onPartialResults(Bundle partialResults) {
+            String text = firstSpeechResult(partialResults);
+            if (!text.trim().isEmpty()) send("voicePartial", text);
+        }
+
+        @Override public void onEvent(int eventType, Bundle params) { }
     }
 
     @Override
@@ -345,6 +469,14 @@ public final class MainActivity extends Activity {
             }, "删除失败");
         }
 
+        @JavascriptInterface public void deleteInstallment(String plan) {
+            runTask(() -> {
+                database.deleteInstallment(plan);
+                send("installmentDeleted", "");
+                sendSnapshot();
+            }, "删除失败");
+        }
+
         @JavascriptInterface public void restoreTransaction(String raw) {
             runTask(() -> {
                 database.restoreTransaction(new JSONObject(raw));
@@ -521,6 +653,14 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void pickScreenshot() { openGalleryPicker(PICK_SCREENSHOT); }
 
+        @JavascriptInterface public void startVoiceEntry() {
+            runOnUiThread(MainActivity.this::requestVoiceEntry);
+        }
+
+        @JavascriptInterface public void cancelVoiceEntry() {
+            runOnUiThread(MainActivity.this::cancelVoiceRecognition);
+        }
+
         @JavascriptInterface public void cancelBackgroundCrop() {
             runTask(() -> pendingBackground = null);
         }
@@ -637,6 +777,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         pageReady = false;
+        destroySpeechRecognizer();
         if (webView != null) {
             webView.removeJavascriptInterface("Ledger");
             if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).removeView(webView);
