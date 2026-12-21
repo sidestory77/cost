@@ -6,6 +6,7 @@
 
 :root{--paper:#fff;--card:#fff;--ink:#202124;--muted:#858990;--accent:#356ac3;--accent-soft:#edf3ff;--line:#eceef1;--orange:#bd6d32;--red:#bf5845;--danger:#8f4035;--surface-soft:#f3f4f6;--nav-bg:rgba(255,255,255,.94);--category-surface:#f2f4f8;--panel-opacity:.75;--amount-income:#356ac3;--amount-expense:#a65f45;--chart-expense:#bd6d32;--chart-income:#356ac3;--arrow-size:26px;--arrow-control-size:32px}
 :root{--radius-card:16px;--radius-control:12px}
+:root{--share-food:#d2773f;--share-transit:#4772c2;--share-shopping:#c95178;--share-study:#735cc2;--share-home:#2e8780;--share-health:#348a61;--share-fun:#8758bc;--share-gifts:#ca5664;--share-other:#7d8795;--share-unassigned:#a6abb4}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'DM Sans','Noto Sans SC',sans-serif;min-height:100vh;position:relative;color-scheme:light}
 body[data-color-mode="day"]{color-scheme:light}
@@ -55,6 +56,7 @@ button{border:0;cursor:pointer}
 .progress i{height:100%;display:block;background:var(--accent);border-radius:9px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:11px 0 18px}
 .action{height:47px;border-radius:12px;background:var(--surface-soft);color:var(--ink);font-weight:600;box-shadow:none}
+.actions .action-wide{grid-column:1/-1;background:var(--accent-soft);color:var(--accent)}
 .section-title{font-size:16px;font-weight:650;letter-spacing:.1px}
 .text-btn{font-size:12px;background:none;color:var(--accent);padding:8px}
 .cat-amount,.text-btn,.setting-row span{font-size:13px}
@@ -193,6 +195,35 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .trend-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .trend-meta .legend{margin-bottom:0}
 .trend-granularity{flex:none;padding:2px 7px;border-radius:99px;background:var(--surface-soft);color:var(--muted);font-size:10px;font-weight:650;line-height:1.4}
+.category-share{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;align-items:center}
+.share-visual{position:relative;width:142px;height:142px;margin:0 auto}
+.share-donut{display:block;width:100%;height:100%;overflow:visible}
+.share-track,.share-slice{fill:none;stroke-width:20}
+.share-track{stroke:var(--surface-soft)}
+.share-slice{stroke:var(--share-color,var(--muted));transition:stroke-width .16s ease}
+.share-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.share-center span{font-size:10px;line-height:1.2;color:var(--muted)}
+.share-center b{max-width:88px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;font-size:14px;line-height:1.25;font-variant-numeric:tabular-nums}
+.share-legend{display:grid;gap:1px;min-width:0}
+.share-legend-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:7px 3px;border-radius:9px;background:transparent;color:var(--ink);text-align:left}
+button.share-legend-row:active{background:var(--surface-soft)}
+.share-dot{width:9px;height:9px;border-radius:50%;background:var(--share-color,var(--muted))}
+.share-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.share-value{display:flex;align-items:baseline;justify-content:flex-end;gap:7px;white-space:nowrap}
+.share-value b{font-size:12px;font-variant-numeric:tabular-nums}
+.share-value small{min-width:38px;text-align:right;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.share-note{margin:2px 0 0;padding:7px 9px;border-radius:9px;background:var(--surface-soft);color:var(--muted);font-size:10px;line-height:1.45}
+.share-tone-food{--share-color:var(--share-food)}
+.share-tone-transit{--share-color:var(--share-transit)}
+.share-tone-shopping{--share-color:var(--share-shopping)}
+.share-tone-study{--share-color:var(--share-study)}
+.share-tone-home{--share-color:var(--share-home)}
+.share-tone-health{--share-color:var(--share-health)}
+.share-tone-fun{--share-color:var(--share-fun)}
+.share-tone-gifts{--share-color:var(--share-gifts)}
+.share-tone-other{--share-color:var(--share-other)}
+.share-tone-unassigned{--share-color:var(--share-unassigned)}
+@media(min-width:480px){.category-share{grid-template-columns:142px minmax(0,1fr);gap:16px}.share-visual{margin:0}}
 .trend-detail{min-height:60px;margin:7px 0 8px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--ink)}
 .trend-detail.idle{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);text-align:center}
 .trend-detail-date{font-size:10.5px;line-height:1.25;font-weight:600;color:var(--muted);margin-bottom:4px}
@@ -215,6 +246,7 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .sheet{background:var(--paper);width:min(600px,100%);max-height:90vh;overflow:auto;border-radius:25px 25px 0 0;padding:19px 19px max(20px,env(safe-area-inset-bottom))}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
 .sheet-head h2{font-size:19px;margin:0}
+.screenshot-import-note{margin:-6px 0 10px;padding:9px 11px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:11px;line-height:1.5}
 .close{background:#f0f1f3;border-radius:50%;height:32px;width:32px;font-size:22px;line-height:1}
 .quick-amount{display:flex;align-items:center;gap:15px;background:var(--paper);position:sticky;top:0;z-index:1;padding:4px 0 9px}
 .quick-amount .amount-input{flex:1;min-width:0;font-size:33px}
@@ -351,6 +383,7 @@ button.category-row{background:none}
 #sheet .field input[type=checkbox]{width:auto;vertical-align:middle;accent-color:var(--accent)}
 input[type=date],input[type=datetime-local],input[type=time]{accent-color:var(--accent)}
 body[data-color-mode="night"]{color-scheme:dark;--paper:#10141b;--card:#191f29;--ink:#eef2f7;--muted:#97a3b5;--accent:#8db3ff;--accent-fill:#426bbd;--accent-soft:color-mix(in srgb,var(--accent) 18%,var(--card));--line:#2b3544;--orange:#f0a56b;--red:#ff8f84;--danger:#ff8f84;--surface-soft:#222b38;--nav-bg:rgba(16,20,27,.94);--category-surface:#222b38;--amount-income:var(--accent);--amount-expense:#f0a47e;--chart-expense:#e99a74;--chart-income:var(--accent)}
+body[data-color-mode="night"]{--share-food:#f0a56b;--share-transit:#8db3ff;--share-shopping:#ff91b4;--share-study:#b3a2ff;--share-home:#6fd2c7;--share-health:#72d4a2;--share-fun:#c79cff;--share-gifts:#ff8f9c;--share-other:#aeb8c8;--share-unassigned:#778295}
 body[data-color-mode="night"][data-appearance="cute"]{--accent:#ff9db8;--accent-fill:#a44160}
 body[data-color-mode="night"][data-appearance="editorial"]{--accent:#d6a078;--accent-fill:#8a5636}
 body[data-color-mode="night"][data-appearance="mint"]{--accent:#74d3ba;--accent-fill:#1f7561}
@@ -378,7 +411,7 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
 <div class="stats">
 <div class="stat"><span data-key="income">收入</span><b id="incomeAmount">¥0.00</b></div>
 <div class="stat"><span data-key="expense">支出</span><b id="expenseAmount">¥0.00</b></div></div><div class="budgetline"><div class="budget-head"><span data-key="budgetUse">月预算使用</span><span id="budgetCaption">未设置预算</span></div><div class="progress"><i id="budgetProgress"></i></div></div></div>
-<div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button></div>
+<div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button><button class="action action-wide" onclick="openScreenshotImport()">▣ <span data-key="截图导入">截图导入</span></button></div>
 <div class="section-head"><div class="section-title" data-key="categories">分类消费</div><button class="text-btn" onclick="navigate('reports')">查看报表 <span class="arrow">↗</span></button></div><div class="category-list" id="categoryRanking"></div>
 <div class="section-head home-account-head"><div class="section-title" data-key="accounts">账户</div><button class="text-btn" onclick="navigate('settings')">管理</button></div><div id="homeAccounts"></div>
 <div class="section-head home-category-head"><div class="section-title">分类预算</div></div><div class="category-list" id="categoryBudgetsHome"></div>
@@ -427,6 +460,7 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
     </div>
     <div class="metric-grid" id="reportMetrics"></div>
 <div class="chart-card"><h3 data-key="收支趋势">收支趋势</h3><div id="trendChart"></div></div>
+<div class="chart-card"><div class="chart-heading"><h3 data-key="消费占比">消费占比</h3><span class="chart-hint" id="categoryShareHint"></span></div><div id="categoryShare"></div></div>
 <div class="chart-card"><div class="chart-heading"><h3 data-key="分类消费">分类消费</h3><span class="chart-hint" data-key="点小分类查看金额与流水">点小分类查看金额与流水</span></div><div id="reportCategories"></div></div>
 <div class="chart-card" id="categoryTransactionCard" style="display:none"><h3 id="categoryTransactionTitle">分类交易</h3><div class="transactions" id="categoryTransactions"></div></div>
 </section>

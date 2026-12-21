@@ -68,7 +68,16 @@
         '只有支出可以拆分明细': 'Only expenses can be split', '已拆分交易不能关联退款': 'A split expense cannot be linked to a refund',
         '有退款关联的交易不能拆分': 'A transaction with a linked refund cannot be split', '已拆分交易请先取消拆分': 'Remove the split before changing this transaction type',
         '已拆分交易请单独编辑': 'Edit split transactions individually', '请先取消拆分': 'Remove the split first',
-        '已拆分': 'Split', '项': 'items', '剩余': 'Remaining', '未拆分': 'Not split'
+        '已拆分': 'Split', '项': 'items', '剩余': 'Remaining', '未拆分': 'Not split',
+        '消费占比': 'Spending share', '按大类汇总': 'By main category', '按小类展开': 'By subcategory',
+        '暂无分类支出': 'No spending', '正向分类金额': 'Positive category totals',
+        '环形图按正向分类金额展示占比': 'The ring chart shows shares using positive category totals.',
+        '核对截图': 'Review screenshot', '截图导入': 'Import screenshot', '选择账单截图': 'Choose a bill screenshot',
+        '正在识别截图…': 'Reading screenshot…', '已识别截图，请核对后保存': 'Screenshot read. Check the fields and save.',
+        '未识别到金额，请手动填写': 'Amount not found. Enter it manually.',
+        '已从截图提取信息，请核对金额、时间和分类后保存。': 'Details were extracted from the screenshot. Check the amount, time, and category before saving.',
+        '交易账单（Excel）': 'Transaction ledger (Excel)',
+        '带表头、冻结首行和筛选，金额列可直接在 Excel 或 WPS 中计算。': 'Includes a header, frozen first row, filters, and numeric amount columns for Excel or WPS.'
     };
 
     const labels = {
@@ -609,6 +618,81 @@
         return '<section class="category-group">' + categoryRow(group.name, group.amount, max, 'major') +
             '<div class="category-breakdown">' + children + unassigned + '</div></section>';
     }
+    function categoryShareItems(data, groups, detail) {
+        let items;
+        if (detail && reportDrillCategory) {
+            const selected = reportDrillCategory;
+            const group = groups.find(item => item.name === selected);
+            if (group) {
+                const totalCents = Math.round(Number(group.amount || 0) * 100);
+                if (group.children && group.children.length) {
+                    items = group.children
+                        .map(child => ({name: child.name, amount: child.amount, cents: Math.round(Number(child.amount || 0) * 100), tone: categoryTone(child.name), clickable: false}))
+                        .filter(item => item.cents !== 0);
+                    const unassignedCents = Math.round(Number(group.unassigned || 0) * 100);
+                    if (unassignedCents !== 0) items.push({name: '未细分到小类', amount: unassignedCents / 100, cents: unassignedCents, tone: 'unassigned', clickable: false});
+                    if (!items.length && totalCents !== 0) items.push({name: group.name, amount: group.amount, cents: totalCents, tone: categoryTone(group.name), clickable: false});
+                } else {
+                    items = [{name: group.name, amount: group.amount, cents: totalCents, tone: categoryTone(group.name), clickable: false}];
+                }
+            } else {
+                const owner = groups.find(item => item.children && item.children.some(child => child.name === selected));
+                const child = owner && owner.children.find(item => item.name === selected);
+                items = child
+                    ? [{name: child.name, amount: child.amount, cents: Math.round(Number(child.amount || 0) * 100), tone: categoryTone(child.name), clickable: false}]
+                    : [{name: selected, amount: Number(data.expense || 0), cents: Math.round(Number(data.expense || 0) * 100), tone: categoryTone(selected), clickable: false}];
+            }
+        } else {
+            items = groups.map(group => ({
+                name: group.name, amount: Number(group.amount || 0), cents: Math.round(Number(group.amount || 0) * 100),
+                tone: categoryTone(group.name), clickable: true
+            }));
+        }
+        return items.filter(item => item.cents !== 0).sort((left, right) => right.cents - left.cents || left.name.localeCompare(right.name));
+    }
+    function sharePercent(cents, totalCents) {
+        if (!(totalCents > 0) || !(cents > 0)) return '—';
+        const percent = cents * 100 / totalCents;
+        if (percent < 0.01) return '<0.01%';
+        if (percent >= 10) return Math.round(percent) + '%';
+        if (percent >= 1) return percent.toFixed(1).replace(/\.0$/, '') + '%';
+        return percent.toFixed(2).replace(/0+$/, '').replace(/\.$/, '') + '%';
+    }
+    function categoryShare(data, groups, detail) {
+        const items = categoryShareItems(data, groups, detail);
+        const positive = items.filter(item => item.cents > 0);
+        const totalCents = positive.reduce((sum, item) => sum + item.cents, 0);
+        if (!positive.length || totalCents <= 0) return '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
+        const circumference = 2 * Math.PI * 48;
+        let offset = 0;
+        const slices = positive.map(function (item) {
+            const start = offset;
+            offset += item.cents;
+            const fullLength = circumference * item.cents / totalCents;
+            const length = positive.length === 1 ? circumference : Math.max(0.8, fullLength - Math.min(2.2, fullLength * 0.25));
+            const rotation = start / totalCents * 360 - 90;
+            return '<circle class="share-slice share-tone-' + item.tone + '" cx="70" cy="70" r="48" stroke-dasharray="' +
+                length.toFixed(3) + ' ' + (circumference - length).toFixed(3) + '" transform="rotate(' + rotation.toFixed(3) + ' 70 70)"/>';
+        }).join('');
+        const legend = items.map(function (item) {
+            const percent = sharePercent(item.cents, totalCents);
+            const label = trText(item.name);
+            const content = '<span class="share-dot share-tone-' + item.tone + '"></span><span class="share-name">' + esc(label) +
+                '</span><span class="share-value"><b>' + money(item.amount) + '</b><small>' + percent + '</small></span>';
+            if (item.clickable) {
+                return '<button type="button" class="share-legend-row" data-category="' + esc(item.name) + '" aria-label="' +
+                    esc(label + ' ' + money(item.amount) + ' ' + percent) + '" onclick="categoryDrill(this.dataset.category)">' + content + '</button>';
+            }
+            return '<div class="share-legend-row">' + content + '</div>';
+        }).join('');
+        const hasNonPositive = items.some(item => item.cents < 0);
+        const centerLabel = hasNonPositive ? trText('正向分类金额') : trText('净支出');
+        const summary = items.map(item => trText(item.name) + ' ' + sharePercent(item.cents, totalCents)).join('，');
+        return '<div class="category-share"><div class="share-visual"><svg class="share-donut" viewBox="0 0 140 140" role="img" aria-label="' +
+            esc(trText('消费占比') + '：' + summary) + '"><title>' + esc(trText('消费占比')) + '</title><circle class="share-track" cx="70" cy="70" r="48"/>' +
+            slices + '</svg><div class="share-center"><span>' + esc(centerLabel) + '</span><b>' + money(totalCents / 100) + '</b></div></div><div class="share-legend">' +
+            legend + '</div></div>' + (hasNonPositive ? '<p class="share-note">' + trText('环形图按正向分类金额展示占比') + '</p>' : '');
+    }
     function home() {
         const {expense, income, categories} = monthTotals();
         el('homeMonth').textContent = new Date(today() + 'T12:00:00').toLocaleDateString(pick('zh-CN', 'en-US'), {year:'numeric', month:'long'});
@@ -647,6 +731,10 @@
     }
     window.openEntry = () => entry({});
     window.openImport = () => native('importFile');
+    window.openScreenshotImport = () => {
+        toast(trText('选择账单截图'));
+        native('pickScreenshot');
+    };
 
     window.accountCard = function (account) {
         return '<button class="account-card" data-account="' + esc(account.name) + '" onclick="openAccount(this.dataset.account)"><span>' + esc(account.name) + '</span><b>' + (account.balance == null ? (currentLanguage() ? 'Not set' : '未设置') : money(account.balance)) + '</b></button>';
@@ -787,10 +875,26 @@
         imageTarget = el('receiptRef');
         native('chooseImage');
     };
+    function resolveScreenshotCategory(value) {
+        const name = String(value || '').trim();
+        if (!name) return '';
+        if ((state.categories || []).some(category => category.name === name)) return name;
+        const root = (state.categories || []).find(category => !category.parent
+            && (category.name.includes(name) || name.includes(category.name)));
+        return root ? root.name : '';
+    }
+    function resolveScreenshotAccount(hint) {
+        const value = String(hint || '').trim();
+        if (!value) return '';
+        const names = (state.accounts || []).map(account => account.name);
+        if (names.includes(value)) return value;
+        const matched = names.find(name => name.includes(value) || value.includes(name));
+        return matched || state.prefs.lastAccount || '';
+    }
     window.entry = function (item) {
         item = item || {};
         const editing = !!item.id;
-        if (!editing) item.category = state.prefs.lastCategory || '';
+        if (!editing && !item.category) item.category = state.prefs.lastCategory || '';
         const categories = categorySelectOptions(item.category, '请选择');
         const accounts = state.accounts.map(function (account) {
             return '<option value="' + esc(account.name) + '" ' + (item.account === account.name ? 'selected' : '') + '>' + esc(account.name) + '</option>';
@@ -802,7 +906,11 @@
         const kind = item.kind || (state.prefs.lastKind === '收入' ? '收入' : '支出');
         splitDraft = Array.isArray(item.splits) ? item.splits.map(part => ({category: part.category || '', amount: part.amount, note: part.note || ''})) : [];
         splitExpanded = splitDraft.length >= 2;
-        show('<div class="sheet-head"><h2>' + (editing ? (currentLanguage() ? 'Edit' : '编辑') : (currentLanguage() ? 'Add entry' : '记一笔')) + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+        const heading = editing ? (currentLanguage() ? 'Edit' : '编辑') : item.source === 'screenshot' ? trText('核对截图') : (currentLanguage() ? 'Add entry' : '记一笔');
+        const screenshotNotice = item.source === 'screenshot'
+            ? '<p class="screenshot-import-note">' + trText('已从截图提取信息，请核对金额、时间和分类后保存。') + '</p>'
+            : '';
+        show('<div class="sheet-head"><h2>' + heading + '</h2><button class="close" onclick="closeModal()">×</button></div>' + screenshotNotice +
             '<div class="quick-amount">' +
             '<input class="amount-input" id="amount" type="number" step=".01" inputmode="decimal" placeholder="0.00" value="' + (item.amount || '') + '" oninput="updateSplitSummary()">' +
             '<button class="save-btn" id="saveEntryButton" onclick="saveEntry(' + Number(item.id || 0) + ')">' + (currentLanguage() ? 'Save' : '保存') + '</button>' +
@@ -821,7 +929,7 @@
             '<div id="receiptPreview">' + (item.receiptUri ? '<img alt="Receipt" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(item.receiptUri) + '" style="max-width:100%;max-height:140px;border-radius:12px">' : '') + '</div>' +
             '<input type="hidden" id="receiptRef" value="' + esc(item.receiptUri || '') + '"><button class="secondary-btn" onclick="chooseReceipt()">＋ ' + (currentLanguage() ? 'Add receipt image' : '添加小票图片') + '</button>' +
             (editing ? '<button class="secondary-btn" style="color:var(--red)" onclick="deleteCurrent(' + Number(item.id) + ')">' + (currentLanguage() ? 'Delete transaction' : '删除这笔交易') + '</button>' : ''));
-        document.getElementById('account').value = editing ? item.account : (state.prefs.lastAccount || '');
+        document.getElementById('account').value = editing ? item.account : (item.account || state.prefs.lastAccount || '');
         document.getElementById('fromAccount').value = item.fromAccount || item.account || state.prefs.lastAccount || '';
         document.getElementById('toAccount').value = item.toAccount || '';
         document.getElementById('refundOriginal').value = item.originalId || '';
@@ -1540,6 +1648,8 @@
         if (trendContext && trendSelectedDate) window.selectTrendDay(trendSelectedDate);
         el('reportCategories').parentElement.hidden = detail;
         const categoryGroups = reportCategoryGroups(data.categories);
+        el('categoryShareHint').textContent = trText(detail ? '按小类展开' : '按大类汇总');
+        el('categoryShare').innerHTML = categoryShare(data, categoryGroups, detail);
         const largestCategory = Math.max(0, ...categoryGroups.map(group => group.amount));
         el('reportCategories').innerHTML = categoryGroups.map(group => reportCategoryGroup(group, largestCategory)).join('') || '<div class="empty">' + pick('暂无分类支出', 'No spending') + '</div>';
         el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
@@ -1745,15 +1855,16 @@
         };
         show(sheetHeader(trText('数据导出')) +
             '<div class="export-options">' +
+            option('xlsx', 'XLSX', '交易账单（Excel）', trText('带表头、冻结首行和筛选，金额列可直接在 Excel 或 WPS 中计算。')) +
             option('csv', 'CSV', '交易明细表（CSV）', pick('每笔收支、转账和拆分占一行，可用 Excel 或 WPS 打开。', 'One row per transaction or split item. Opens in Excel or WPS.')) +
             option('json', 'JSON', '结构化备份（JSON）', pick('包含交易、分类、账户、预算和分类规则，适合备份或迁移。', 'Includes transactions, categories, accounts, budgets and learned rules for backup or migration.')) +
             '</div><p class="settings-note">' + pick('保存位置由你选择。JSON 不包含小票图片和自定义背景图片。', 'You choose where to save it. JSON does not include receipt images or your custom background.') + '</p>');
     };
     window.startExport = function (kind) {
-        if (kind !== 'csv' && kind !== 'json') return;
+        if (kind !== 'xlsx' && kind !== 'csv' && kind !== 'json') return;
         document.querySelectorAll('.export-option').forEach(function (button) { button.disabled = true; });
         toast(trText('正在准备导出…'));
-        native(kind === 'csv' ? 'exportCsv' : 'exportJson');
+        native(kind === 'xlsx' ? 'exportXlsx' : kind === 'csv' ? 'exportCsv' : 'exportJson');
     };
     function confirmClear(reset) {
         show(sheetHeader(trText(reset ? '恢复初始设置' : '只清空交易')) +
@@ -1828,6 +1939,19 @@
                 renderCategoryBudgets();
                 checkBudgetAlerts();
                 break;
+            case 'screenshotProcessing':
+                imageTarget = null;
+                toast(trText('正在识别截图…'));
+                break;
+            case 'screenshotParsed': {
+                const draft = JSON.parse(value);
+                draft.category = resolveScreenshotCategory(draft.category);
+                draft.account = resolveScreenshotAccount(draft.accountHint);
+                entry(draft);
+                updateReceiptRetention();
+                toast(trText(draft.amount ? '已识别截图，请核对后保存' : '未识别到金额，请手动填写'));
+                break;
+            }
             case 'report': {
                 const data = JSON.parse(value);
                 if (page === 'reports' && currentReport === JSON.stringify([data.from, data.to, data.selectedCategory])) renderReport(data);

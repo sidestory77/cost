@@ -30,6 +30,10 @@ public final class Database extends SQLiteOpenHelper {
     private static final String[] DEFAULT_CATEGORIES = {
             "餐饮", "交通", "购物", "校园/学习", "居住/通讯", "医疗", "娱乐", "人情往来", "其他"
     };
+    private static final String[] EXPORT_HEADERS = {
+            "交易编号", "交易时间", "收支类型", "金额", "原交易金额", "资金方向", "交易对方", "商品",
+            "大类", "小类", "明细备注", "账户", "转出账户", "转入账户", "状态", "备注"
+    };
     private static final String[][] DEFAULT_SUBCATEGORIES = {
             {"餐饮", "早餐"}, {"餐饮", "午餐"}, {"餐饮", "晚餐"}, {"餐饮", "零食饮料"},
             {"交通", "公交地铁"}, {"交通", "打车"}, {"交通", "火车机票"},
@@ -344,11 +348,31 @@ public final class Database extends SQLiteOpenHelper {
     }
 
     public String exportCsv() {
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        csv.append(String.join(",", EXPORT_HEADERS)).append("\r\n");
+        for (String[] cells : exportTableRows()) {
+            for (int index = 0; index < cells.length; index++) {
+                if (index > 0) csv.append(',');
+                csv.append(csvCell(cells[index]));
+            }
+            csv.append("\r\n");
+        }
+        return csv.toString();
+    }
+
+    public byte[] exportXlsx() {
+        try {
+            return XlsxWriter.build("交易明细", EXPORT_HEADERS, exportTableRows(), new int[]{0}, new int[]{3, 4});
+        } catch (java.io.IOException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private List<String[]> exportTableRows() {
         SQLiteDatabase db = getReadableDatabase();
         Map<String, String> parents = categoryParents(db);
         JSONArray rows = transactions(db, "", null);
-        StringBuilder csv = new StringBuilder("\uFEFF");
-        csv.append("交易编号,交易时间,收支类型,金额,原交易金额,资金方向,交易对方,商品,大类,小类,明细备注,账户,转出账户,转入账户,状态,备注\r\n");
+        List<String[]> table = new ArrayList<>();
         try {
             for (int index = 0; index < rows.length(); index++) {
                 JSONObject row = rows.optJSONObject(index);
@@ -361,25 +385,25 @@ public final class Database extends SQLiteOpenHelper {
                         JSONObject part = parts.optJSONObject(partIndex);
                         if (part == null) continue;
                         String leaf = displayCategory(part.optString("category"));
-                        appendCsvRow(csv, row, moneyCents(part.optDouble("amount")), originalCents,
+                        appendTableRow(table, row, moneyCents(part.optDouble("amount")), originalCents,
                                 leaf, categoryRoot(leaf, parents), part.optString("note"));
                     }
                 } else {
                     String leaf = displayCategory(row.optString("category"));
-                    appendCsvRow(csv, row, originalCents, originalCents, leaf,
+                    appendTableRow(table, row, originalCents, originalCents, leaf,
                             categoryRoot(leaf, parents), "");
                 }
             }
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
-        return csv.toString();
+        return table;
     }
 
-    private static void appendCsvRow(StringBuilder csv, JSONObject row, long amountCents,
-                                     long originalCents, String leaf, String root, String detailNote)
+    private static void appendTableRow(List<String[]> table, JSONObject row, long amountCents,
+                                       long originalCents, String leaf, String root, String detailNote)
             throws JSONException {
-        String[] cells = {
+        table.add(new String[]{
                 String.valueOf(row.optLong("id")),
                 row.optString("date"),
                 row.optString("kind"),
@@ -396,12 +420,7 @@ public final class Database extends SQLiteOpenHelper {
                 row.optString("toAccount"),
                 row.optString("status"),
                 row.optString("note")
-        };
-        for (int index = 0; index < cells.length; index++) {
-            if (index > 0) csv.append(',');
-            csv.append(csvCell(cells[index]));
-        }
-        csv.append("\r\n");
+        });
     }
 
     private static String csvCell(String value) {

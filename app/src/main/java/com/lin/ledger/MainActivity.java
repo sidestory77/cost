@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -47,6 +48,8 @@ public final class MainActivity extends Activity {
     private static final int PICK_BACKGROUND = 53;
     private static final int EXPORT_CSV = 54;
     private static final int EXPORT_JSON = 55;
+    private static final int EXPORT_XLSX = 56;
+    private static final int PICK_SCREENSHOT = 57;
     private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
     private static final String APP_URL = "file:///android_asset/index.html";
@@ -61,7 +64,7 @@ public final class MainActivity extends Activity {
     private JSONArray stagedRows;
     private String pendingReceipt;
     private String pendingBackground;
-    private volatile String pendingExportContent;
+    private volatile byte[] pendingExportContent;
     private volatile String pendingExportName;
     private volatile String pendingExportMime;
     private volatile String pendingExportKind;
@@ -216,7 +219,7 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void openBackgroundPicker() {
+    private void openGalleryPicker(int request) {
         runOnUiThread(() -> {
             if (webView == null || isFinishing()) return;
             try {
@@ -229,14 +232,18 @@ public final class MainActivity extends Activity {
                     files.setType("image/*");
                     files.addCategory(Intent.CATEGORY_OPENABLE);
                     files.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
-                    startActivityForResult(files, PICK_BACKGROUND);
+                    startActivityForResult(files, request);
                 } else {
-                    startActivityForResult(photos, PICK_BACKGROUND);
+                    startActivityForResult(photos, request);
                 }
             } catch (ActivityNotFoundException error) {
                 send("error", "无法打开相册");
             }
         });
+    }
+
+    private void openBackgroundPicker() {
+        openGalleryPicker(PICK_BACKGROUND);
     }
 
     private void clearData(boolean reset) {
@@ -251,11 +258,15 @@ public final class MainActivity extends Activity {
 
     private void prepareExport(String kind) {
         boolean csv = "csv".equals(kind);
-        pendingExportContent = csv ? database.exportCsv() : database.exportJson();
+        boolean xlsx = "xlsx".equals(kind);
+        pendingExportContent = xlsx
+                ? database.exportXlsx()
+                : (csv ? database.exportCsv() : database.exportJson()).getBytes(StandardCharsets.UTF_8);
         pendingExportKind = kind;
-        pendingExportMime = csv ? "text/csv" : "application/json";
-        pendingExportName = (csv ? "拾账-交易明细-" : "拾账-数据备份-")
-                + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")) + (csv ? ".csv" : ".json");
+        pendingExportMime = xlsx ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                : csv ? "text/csv" : "application/json";
+        pendingExportName = (xlsx ? "拾账-交易账单-" : csv ? "拾账-交易明细-" : "拾账-数据备份-")
+                + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")) + (xlsx ? ".xlsx" : csv ? ".csv" : ".json");
         runOnUiThread(() -> {
             if (webView == null || isFinishing()) return;
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -263,7 +274,7 @@ public final class MainActivity extends Activity {
             intent.setType(pendingExportMime);
             intent.putExtra(Intent.EXTRA_TITLE, pendingExportName);
             try {
-                startActivityForResult(intent, csv ? EXPORT_CSV : EXPORT_JSON);
+                startActivityForResult(intent, xlsx ? EXPORT_XLSX : csv ? EXPORT_CSV : EXPORT_JSON);
             } catch (ActivityNotFoundException error) {
                 clearPendingExport();
                 send("error", "无法打开系统保存位置");
@@ -280,7 +291,7 @@ public final class MainActivity extends Activity {
 
     private void finishExport(Uri uri) {
         runTask(() -> {
-            String content = pendingExportContent;
+            byte[] content = pendingExportContent;
             String kind = pendingExportKind;
             if (content == null) {
                 send("error", "导出内容已失效，请重新导出");
@@ -288,7 +299,7 @@ public final class MainActivity extends Activity {
             }
             try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
                 if (output == null) throw new java.io.IOException("No output stream");
-                output.write(content.getBytes(StandardCharsets.UTF_8));
+                output.write(content);
                 output.flush();
             }
             clearPendingExport();
@@ -440,6 +451,10 @@ public final class MainActivity extends Activity {
             runTask(() -> prepareExport("json"), "无法生成导出文件");
         }
 
+        @JavascriptInterface public void exportXlsx() {
+            runTask(() -> prepareExport("xlsx"), "无法生成导出文件");
+        }
+
         @JavascriptInterface public void report(String from, String to, String category) {
             runTask(() -> send("report", database.totals(from, to, category).toString()), "无法读取报表");
         }
@@ -504,6 +519,8 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void chooseBackgroundImage() { openBackgroundPicker(); }
 
+        @JavascriptInterface public void pickScreenshot() { openGalleryPicker(PICK_SCREENSHOT); }
+
         @JavascriptInterface public void cancelBackgroundCrop() {
             runTask(() -> pendingBackground = null);
         }
@@ -526,7 +543,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == EXPORT_CSV || requestCode == EXPORT_JSON) {
+        if (requestCode == EXPORT_CSV || requestCode == EXPORT_JSON || requestCode == EXPORT_XLSX) {
             if (resultCode != RESULT_OK || data == null || data.getData() == null) {
                 clearPendingExport();
                 send("exportCancelled", "");
@@ -559,6 +576,35 @@ public final class MainActivity extends Activity {
                 pendingBackground = receipts.importImage(uri);
                 send("backgroundSource", pendingBackground);
             }, "无法读取这张背景图片。");
+        } else if (requestCode == PICK_SCREENSHOT) {
+            runTask(() -> {
+                send("screenshotProcessing", "");
+                String token = receipts.importImage(uri);
+                pendingReceipt = token;
+                String recognized = "";
+                Bitmap bitmap = receipts.readBitmap(token);
+                try {
+                    recognized = ScreenshotRecognizer.recognize(bitmap);
+                } catch (Exception unavailable) {
+                    recognized = "";
+                } finally {
+                    bitmap.recycle();
+                }
+                ScreenshotParser.Draft draft = ScreenshotParser.parse(recognized,
+                        java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+                JSONObject result = new JSONObject();
+                result.put("source", "screenshot");
+                result.put("receiptUri", token);
+                result.put("amount", draft.amount);
+                result.put("date", draft.date);
+                result.put("kind", draft.kind);
+                result.put("merchant", draft.merchant);
+                result.put("product", draft.product);
+                result.put("category", draft.category);
+                result.put("accountHint", draft.accountHint);
+                result.put("recognized", !recognized.trim().isEmpty());
+                send("screenshotParsed", result.toString());
+            }, "无法读取这张截图。");
         }
     }
 
