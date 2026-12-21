@@ -450,12 +450,48 @@ public final class DatabaseTest {
         ledger.saveTransaction(expense("april", "2026-04-10", 15));
         ledger.saveTransaction(new JSONObject().put("date", "2026-05-10T12:00:00").put("kind", "收入")
                 .put("direction", "收入").put("amount", 30).put("account", "现金").put("merchant", "兼职"));
+        ledger.saveTransaction(expense("july", "2026-07-10", 40));
+        ledger.saveTransaction(new JSONObject().put("date", "2026-08-10T12:00:00").put("kind", "收入")
+                .put("direction", "收入").put("amount", 10).put("account", "现金").put("merchant", "收益"));
 
-        assertBalance("现金", 100);
+        assertBalance("现金", 70);
         assertEquals(85, ledger.totals("2026-03-01", "2026-04-01", "").getDouble("balance"), 0.001);
         assertEquals(70, ledger.totals("2026-04-01", "2026-05-01", "").getDouble("balance"), 0.001);
         assertEquals(100, ledger.totals("2026-05-01", "2026-06-01", "").getDouble("balance"), 0.001);
         assertEquals(100, ledger.totals("2026-06-01", "2026-07-01", "").getDouble("balance"), 0.001);
+        assertEquals(60, ledger.totals("2026-07-01", "2026-08-01", "").getDouble("balance"), 0.001);
+        assertEquals(70, ledger.totals("2026-08-01", "2026-09-01", "").getDouble("balance"), 0.001);
+        assertEquals(70, ledger.totals("2026-09-01", "2026-10-01", "").getDouble("balance"), 0.001);
+    }
+
+    @Test public void reportBalanceUsesCurrentBalanceWhenLegacySnapshotMetadataIsInconsistent() throws Exception {
+        ledger.addAccount("现金", 10000L, "2026-06-01");
+        ledger.saveTransaction(expense("july", "2026-07-10", 40));
+        assertBalance("现金", 60);
+        // Older databases can contain snapshot/opening metadata that no longer matches the current balance.
+        ledger.getWritableDatabase().execSQL("UPDATE accounts SET snapshot_cents=123456,opening_date='2020-01-01' WHERE name='现金'");
+
+        assertEquals(100, ledger.totals("2026-06-01", "2026-07-01", "").getDouble("balance"), 0.001);
+        assertEquals(60, ledger.totals("2026-07-01", "2026-08-01", "").getDouble("balance"), 0.001);
+        assertEquals(60, ledger.totals("2026-08-01", "2026-09-01", "").getDouble("balance"), 0.001);
+    }
+
+    @Test public void reportBalanceHandlesIncomeExpenseAndTransfersBetweenAccounts() throws Exception {
+        ledger.addAccount("现金", 10000L, "2026-06-01");
+        ledger.addAccount("银行卡", 5000L, "2026-06-01");
+        ledger.saveTransaction(expense("july", "2026-07-10", 40));
+        ledger.saveTransaction(new JSONObject().put("date", "2026-08-10T12:00:00").put("kind", "收入")
+                .put("direction", "收入").put("amount", 10).put("account", "现金").put("merchant", "收益"));
+        ledger.saveTransaction(new JSONObject().put("date", "2026-08-15T12:00:00").put("kind", "账户转账")
+                .put("direction", "支出").put("amount", 25).put("account", "现金")
+                .put("fromAccount", "现金").put("toAccount", "银行卡"));
+
+        assertBalance("现金", 45);
+        assertBalance("银行卡", 75);
+        assertEquals(150, ledger.totals("2026-01-01", "2026-03-01", "").getDouble("balance"), 0.001);
+        assertEquals(110, ledger.totals("2026-07-01", "2026-08-01", "").getDouble("balance"), 0.001);
+        assertEquals(120, ledger.totals("2026-08-01", "2026-09-01", "").getDouble("balance"), 0.001);
+        assertEquals(120, ledger.totals("2026-09-01", "2026-10-01", "").getDouble("balance"), 0.001);
     }
 
     @Test public void csvExportUsesUtf8AndExpandsSplitDetailsWithEscaping() throws Exception {

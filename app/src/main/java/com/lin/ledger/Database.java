@@ -822,12 +822,11 @@ public final class Database extends SQLiteOpenHelper {
             "WHEN direction='支出' THEN -amount_cents WHEN direction='收入' THEN amount_cents ELSE 0 END";
 
     private long balanceAt(SQLiteDatabase db, String toExclusive) {
-        // Move forward from a known snapshot to later dates, or reverse later transactions for earlier dates.
-        String sql = "SELECT COALESCE(SUM(snapshot_cents" +
-                "+COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") FROM transactions WHERE date>=accounts.opening_date AND date<?),0)" +
-                "-COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") FROM transactions WHERE date>=? AND date<accounts.opening_date),0)),0) " +
-                "FROM accounts WHERE snapshot_cents IS NOT NULL";
-        return scalar(db, sql, new String[]{toExclusive, toExclusive});
+        // Current balance already includes every recorded transaction. Undo everything dated on or after
+        // the target boundary so historical reports do not depend on legacy snapshot/opening values.
+        String sql = "SELECT COALESCE(SUM(balance_cents-COALESCE((SELECT SUM(" + BALANCE_EFFECT + ") " +
+                "FROM transactions WHERE date>=?),0)),0) FROM accounts WHERE balance_cents IS NOT NULL";
+        return scalar(db, sql, new String[]{toExclusive});
     }
 
     public boolean hasTransactions() {
