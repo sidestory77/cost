@@ -44,7 +44,7 @@
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
-        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '图标风格': 'Icon style', '清简线稿': 'Clean lines', '软萌圆角': 'Soft rounded', '柔和实心': 'Soft solid', '柔彩徽章': 'Soft colors', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image', '卡片不透明度': 'Card opacity', '更透': 'More transparent', '更清晰': 'More solid', '数值越低，背景越明显': 'Lower values reveal more of your background', '导入背景图片后可看到透出效果': 'Import a background to preview this effect',
+        '外观与背景': 'Appearance', '简约蓝': 'Simple blue', '可爱粉': 'Cute pink', '编辑部棕': 'Editorial brown', '薄荷绿': 'Mint', '晴空黄': 'Sunny yellow', '樱桃红': 'Cherry red', '石墨灰': 'Graphite', '选择风格': 'Choose style', '图标风格': 'Icon style', '清简线稿': 'Clean lines', '软萌圆角': 'Soft rounded', '柔和实心': 'Soft solid', '柔彩徽章': 'Soft colors', '导入背景图片': 'Import background image', '清除背景图片': 'Clear background image', '当前背景已导入': 'Custom background selected', '未设置背景图片': 'No custom background', '背景图片': 'Background image', '卡片不透明度': 'Card opacity', '更透': 'More transparent', '更清晰': 'More solid', '数值越低，背景越明显': 'Lower values reveal more of your background', '导入背景图片后可看到透出效果': 'Import a background to preview this effect', '数值越低，背景越明显；0% 时卡片底色完全透明，文字、图标和按钮仍保留。': 'Lower values reveal more of your background. At 0%, card fills are fully transparent while text, icons and buttons remain visible.', '导入背景图片后可看到透出效果；0% 时卡片底色完全透明，文字、图标和按钮仍保留。': 'Import a background to preview this effect. At 0%, card fills are fully transparent while text, icons and buttons remain visible.',
         '主题': 'Theme', '图标': 'Icons', '背景': 'Background', '显示': 'Display',
         '数据导出': 'Export data', '交易明细表（CSV）': 'Transactions (CSV)', '结构化备份（JSON）': 'Structured backup (JSON)',
         '正在准备导出…': 'Preparing export…', '已导出，请到保存位置查看': 'Exported. Open it from the location you chose.',
@@ -53,6 +53,11 @@
         '画面模式': 'Display mode', '白天模式': 'Light', '黑夜模式': 'Dark', '自动': 'Auto',
         '点击趋势图查看当天具体收支': 'Tap the chart to see that day’s exact amounts',
         '收支趋势图，点击或使用方向键选择日期': 'Income and expense trend. Tap or use the arrow keys to choose a date',
+        '点击趋势图查看每月具体收支': 'Tap the chart to see each month’s totals',
+        '点击趋势图查看每年具体收支': 'Tap the chart to see each year’s totals',
+        '收支趋势图，点击或使用方向键选择月份': 'Income and expense trend. Tap or use the arrow keys to choose a month',
+        '收支趋势图，点击或使用方向键选择年份': 'Income and expense trend. Tap or use the arrow keys to choose a year',
+        '按天汇总': 'Daily totals', '按月汇总': 'Monthly totals', '按年汇总': 'Yearly totals',
         '净支出': 'Net spending', '结余': 'Net',
         '自动 · 当前白天，06:00–18:00 使用白天模式': 'Auto · Light now, 06:00–18:00 uses light mode',
         '自动 · 当前黑夜，18:00–次日 06:00 使用黑夜模式': 'Auto · Dark now, 18:00–06:00 uses dark mode',
@@ -110,15 +115,15 @@
         ['其他', '<path d="M12 4.4c.5 4 2 5.6 6.1 6.2-4.1.6-5.6 2.2-6.1 6.2-.5-4-2-5.6-6.1-6.2 4.1-.6 5.6-2.2 6.1-6.2Z" fill="currentColor" fill-opacity=".16"/><circle cx="18.2" cy="16.8" r="1.3" fill="currentColor" stroke="none"/><circle cx="6.3" cy="17.2" r=".9" fill="currentColor" stroke="none" opacity=".55"/>']
     ]);
     const cuteGlyphs = new Map([
-        ['餐饮', '<path d="M4.3 11.3h15.4c-.2 4.9-3.2 8.2-7.7 8.2s-7.5-3.3-7.7-8.2Z" fill="currentColor" fill-opacity=".28"/><path d="M3.5 11.3h17M9.1 19.5h5.8M8.2 8.1c-.7-.8.7-1.3 0-2.3M12 8.1c-.7-.8.7-1.3 0-2.3M15.8 8.1c-.7-.8.7-1.3 0-2.3"/><path d="M9.2 14.4c.6.6 1.5.6 2.1 0M12.7 14.4c.6.6 1.5.6 2.1 0" stroke-width="1.25"/>'],
-        ['交通', '<rect x="4.7" y="4.4" width="14.6" height="14.3" rx="5" fill="currentColor" fill-opacity=".26"/><rect x="7.8" y="7.7" width="8.4" height="4.4" rx="2.1" fill="currentColor" fill-opacity=".34"/><circle cx="8.6" cy="15.1" r="1.05" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.1" r="1.05" fill="currentColor" stroke="none"/><path d="m8.8 18.7-1.1 1.6M15.2 18.7l1.1 1.6M7.6 18.7h8.8"/>'],
-        ['购物', '<path d="M5.3 8.7h13.4l.9 10.2c.1.9-.6 1.6-1.5 1.6H5.9c-.9 0-1.6-.7-1.5-1.6z" fill="currentColor" fill-opacity=".28"/><path d="M8.8 9V7.5a3.2 3.2 0 0 1 6.4 0V9"/><path d="M12 14.1c-.9-1.5-3.1-.3-2.1 1.4.5.8 1.4 1.4 2.1 1.9.7-.5 1.6-1.1 2.1-1.9 1-1.7-1.2-2.9-2.1-1.4Z" fill="currentColor" fill-opacity=".8" stroke="none"/>'],
-        ['校园/学习', '<path d="M3.9 6.6c2.8-.7 5.6 0 8.1 1.8 2.5-1.8 5.3-2.5 8.1-1.8v11.3c-2.8-.5-5.6.2-8.1 1.7-2.5-1.5-5.3-2.2-8.1-1.7z" fill="currentColor" fill-opacity=".26"/><path d="M12 8.4v11.2M14.8 8.1v4.7l1.4-1 1.4 1V8.6" stroke-width="1.9"/>'],
-        ['居住/通讯', '<path d="M3.8 11.7 12 4.8l8.2 6.9"/><path d="M6.2 10.2v9.1c0 .3.2.5.5.5h10.6c.3 0 .5-.2.5-.5v-9.1" fill="currentColor" fill-opacity=".26"/><circle cx="12" cy="13.7" r="2.3" fill="currentColor" fill-opacity=".35"/><path d="M12 11.4v4.6M9.7 13.7h4.6" stroke-width="1.1"/>'],
-        ['医疗', '<rect x="4" y="7.2" width="16" height="12.8" rx="4.5" fill="currentColor" fill-opacity=".28"/><path d="M9 7.2V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.2M12 10.7v5.8M9.1 13.6h5.8" stroke-width="2.3"/>'],
-        ['娱乐', '<path d="M5 13.1V12a7 7 0 0 1 14 0v1.1"/><rect x="3.8" y="12.3" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".34"/><rect x="16.2" y="12.3" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".34"/>'],
-        ['人情往来', '<rect x="4.2" y="10.1" width="15.6" height="9.7" rx="2.4" fill="currentColor" fill-opacity=".26"/><rect x="3.1" y="7" width="17.8" height="4.2" rx="1.8" fill="currentColor" fill-opacity=".36"/><path d="M12 7.2v12.6M12 7.1C10.4 4.2 7.2 3.7 7.3 5.7c.1 1.4 2.2 1.5 4.7 1.4ZM12 7.1c1.6-2.9 4.8-3.4 4.7-1.4-.1 1.4-2.2 1.5-4.7 1.4Z"/>'],
-        ['其他', '<path d="M12 4.3c.6 4 2.2 5.6 6.2 6.3-4 .6-5.6 2.3-6.2 6.3-.6-4-2.2-5.7-6.2-6.3 4-.7 5.6-2.3 6.2-6.3Z" fill="currentColor" fill-opacity=".3"/><circle cx="18.3" cy="16.8" r="1.45" fill="currentColor" fill-opacity=".8" stroke="none"/><circle cx="6.2" cy="17.3" r="1" fill="currentColor" fill-opacity=".48" stroke="none"/>']
+        ['餐饮', '<path d="M4 11h16c-.4 5.3-3.6 8.8-8 8.8S4.4 16.3 4 11Z" fill="currentColor" fill-opacity=".92"/><path d="M8.6 8.8c-.9-1.1.6-1.8.1-3M12 8.8c-.9-1.1.6-1.8.1-3M15.4 8.8c-.9-1.1.6-1.8.1-3" fill="none" stroke="currentColor" stroke-width="2" stroke-opacity=".55"/><path d="M9 14.6c.6.6 1.4.6 2 0M13 14.6c.6.6 1.4.6 2 0" fill="none" stroke="var(--card)" stroke-width="1.25"/>'],
+        ['交通', '<rect x="4.3" y="3.8" width="15.4" height="14.7" rx="5" fill="currentColor" fill-opacity=".92"/><rect x="7.5" y="6.8" width="9" height="4.4" rx="1.8" fill="var(--card)" fill-opacity=".72"/><circle cx="8.5" cy="14.3" r="1.25" fill="var(--card)"/><circle cx="15.5" cy="14.3" r="1.25" fill="var(--card)"/><path d="M7.4 18.4h9.2M8.4 19.3l-1 1.1M15.6 19.3l1 1.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>'],
+        ['购物', '<path d="M5.3 8.7h13.4l.9 10.2c.1.9-.6 1.6-1.5 1.6H5.9c-.9 0-1.6-.7-1.5-1.6z" fill="currentColor" fill-opacity=".92"/><path d="M8.8 9V7.5a3.2 3.2 0 0 1 6.4 0V9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 14.1c-.9-1.5-3.1-.3-2.1 1.4.5.8 1.4 1.4 2.1 1.9.7-.5 1.6-1.1 2.1-1.9 1-1.7-1.2-2.9-2.1-1.4Z" fill="var(--card)" stroke="none"/>'],
+        ['校园/学习', '<path d="M3.9 6.6c2.8-.7 5.6 0 8.1 1.8 2.5-1.8 5.3-2.5 8.1-1.8v11.3c-2.8-.5-5.6.2-8.1 1.7-2.5-1.5-5.3-2.2-8.1-1.7z" fill="currentColor" fill-opacity=".92"/><path d="M12 8.4v11.2" fill="none" stroke="var(--card)" stroke-width="1.7"/><path d="M14.8 8.1v4.7l1.4-1 1.4 1V8.6" fill="var(--card)" fill-opacity=".82" stroke="none"/>'],
+        ['居住/通讯', '<path d="M12 3.8 3.8 11h2.4v8.4h11.6V11h2.4Z" fill="currentColor" fill-opacity=".92"/><path d="M10 19.4v-4.7a2 2 0 0 1 4 0v4.7Z" fill="var(--card)"/>'],
+        ['医疗', '<rect x="4" y="7.2" width="16" height="12.8" rx="4.5" fill="currentColor" fill-opacity=".92"/><path d="M9 7.2V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 10.7v5.8M9.1 13.6h5.8" fill="none" stroke="var(--card)" stroke-width="2.3" stroke-linecap="round"/>'],
+        ['娱乐', '<path d="M5 13.1V12a7 7 0 0 1 14 0v1.1" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="3.8" y="12.3" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".92"/><rect x="16.2" y="12.3" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".92"/>'],
+        ['人情往来', '<rect x="4.2" y="10.1" width="15.6" height="9.7" rx="2.4" fill="currentColor" fill-opacity=".92"/><rect x="3.1" y="7" width="17.8" height="4.2" rx="1.8" fill="currentColor" fill-opacity=".92"/><path d="M12 7.2v12.6" fill="none" stroke="var(--card)" stroke-width="1.8"/><path d="M12 7.1C10.4 4.2 7.2 3.7 7.3 5.7c.1 1.4 2.2 1.5 4.7 1.4ZM12 7.1c1.6-2.9 4.8-3.4 4.7-1.4-.1 1.4-2.2 1.5-4.7 1.4Z" fill="currentColor"/>'],
+        ['其他', '<path d="M12 4.3c.6 4 2.2 5.6 6.2 6.3-4 .6-5.6 2.3-6.2 6.3-.6-4-2.2-5.7-6.2-6.3 4-.7 5.6-2.3 6.2-6.3Z" fill="currentColor" fill-opacity=".92"/><circle cx="18.3" cy="16.8" r="1.45" fill="currentColor" fill-opacity=".8" stroke="none"/><circle cx="6.2" cy="17.3" r="1" fill="currentColor" fill-opacity=".55" stroke="none"/>']
     ]);
     const solidGlyphs = new Map([
         ['餐饮', '<path d="M4 11.2h16c-.3 4.8-3.3 8.3-8 8.3s-7.7-3.5-8-8.3Z" fill-opacity=".82"/><path d="M3.2 11.2h17.6M9.3 19.5h5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.4 8.2c-.8-.8.7-1.4 0-2.5M12 8.2c-.8-.8.7-1.4 0-2.5M15.6 8.2c-.8-.8.7-1.4 0-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-opacity=".68"/>'],
@@ -131,8 +136,19 @@
         ['人情往来', '<rect x="4.3" y="10.1" width="15.4" height="9.6" rx="2" fill-opacity=".76"/><rect x="3.2" y="7.1" width="17.6" height="4" rx="1.5" fill-opacity=".92"/><path d="M12 7.2v12.5M12 7.1C10.7 4.3 7.6 3.6 7.4 5.5c-.2 1.5 2 1.6 4.6 1.6ZM12 7.1c1.3-2.8 4.4-3.5 4.6-1.6.2 1.5-2 1.6-4.6 1.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
         ['其他', '<path d="M12 4.4c.5 4 2 5.6 6.1 6.2-4.1.6-5.6 2.2-6.1 6.2-.5-4-2-5.6-6.1-6.2 4.1-.6 5.6-2.2 6.1-6.2Z" fill-opacity=".86"/><circle cx="18.2" cy="16.8" r="1.3"/><circle cx="6.3" cy="17.2" r=".9" fill-opacity=".55"/>']
     ]);
+    const stampGlyphs = new Map([
+        ['餐饮', '<path d="M3.5 10.8h17c-.4 5.4-3.7 8.8-8.5 8.8s-8.1-3.4-8.5-8.8Z"/><path d="M8.2 8.6c-.9-1.2.3-2.1.6-3.2M12 8.6c-.9-1.2.3-2.1.6-3.2M15.8 8.6c-.9-1.2.3-2.1.6-3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity=".62"/>'],
+        ['交通', '<rect x="4.4" y="3.7" width="15.2" height="14.8" rx="4.3"/><path d="M7.5 7h9a1.7 1.7 0 0 1 1.7 1.7v2.8H5.8V8.7A1.7 1.7 0 0 1 7.5 7Z" fill="var(--accent)"/><circle cx="8.6" cy="14.3" r="1.15" fill="var(--accent)"/><circle cx="15.4" cy="14.3" r="1.15" fill="var(--accent)"/><path d="M8 18.5v1.6M16 18.5v1.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
+        ['购物', '<path d="M5.2 8.1h13.6a1.4 1.4 0 0 1 1.4 1.3l.7 9.3a1.7 1.7 0 0 1-1.7 1.8H4.8a1.7 1.7 0 0 1-1.7-1.8l.7-9.3a1.4 1.4 0 0 1 1.4-1.3Z"/><path d="M8.6 8.1V7a3.4 3.4 0 0 1 6.8 0v1.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M12 12.2c-.9 1-2.4 1.8-2.4 3.2a2 2 0 0 0 2.4 1.9 2 2 0 0 0 2.4-1.9c0-1.4-1.5-2.2-2.4-3.2Z" fill="var(--accent)"/>'],
+        ['校园/学习', '<path d="M3.5 6.3c2.8-.8 5.7-.1 8.5 1.8 2.8-1.9 5.7-2.6 8.5-1.8v11.6c-2.8-.6-5.7 0-8.5 1.7-2.8-1.7-5.7-2.3-8.5-1.7Z"/><path d="M12 8.1v11.5" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/><path d="M15 8.5v4.4l1.4-1 1.4 1V8.9" fill="var(--accent)"/>'],
+        ['居住/通讯', '<path d="M12 3.8 3.8 11h2.4v8.3h11.6V11h2.4Z"/><rect x="10" y="13.1" width="4" height="6.2" rx="1.3" fill="var(--accent)"/>'],
+        ['医疗', '<rect x="4" y="7.4" width="16" height="12.8" rx="3.7"/><path d="M9 7.4V6a1.8 1.8 0 0 1 1.8-1.8h2.4A1.8 1.8 0 0 1 15 6v1.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M11 10.5h2v2.1h2.1v2H13v2.1h-2v-2.1H8.9v-2H11Z" fill="var(--accent)"/>'],
+        ['娱乐', '<path d="M4.8 13v-1a7.2 7.2 0 0 1 14.4 0v1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="3.2" y="12" width="4.8" height="7.6" rx="2.4"/><rect x="16" y="12" width="4.8" height="7.6" rx="2.4"/>'],
+        ['人情往来', '<rect x="4.4" y="10.2" width="15.2" height="9.3" rx="1.6"/><rect x="3.2" y="7" width="17.6" height="4.2" rx="1.4"/><rect x="10.8" y="7" width="2.4" height="12.5" fill="var(--accent)"/><path d="M12 7.2C10.4 4.3 7.2 3.8 7.3 5.7c.1 1.4 2.2 1.5 4.7 1.5ZM12 7.2c1.6-2.9 4.8-3.4 4.7-1.4-.1 1.4-2.2 1.5-4.7 1.4Z"/>'],
+        ['其他', '<path d="M11 3.2c.7 4.4 2.4 6.1 6.8 6.8-4.4.7-6.1 2.4-6.8 6.8-.7-4.4-2.4-6.1-6.8-6.8 4.4-.7 6.1-2.4 6.8-6.8Z"/><circle cx="18" cy="17" r="2.1"/><circle cx="6.2" cy="18" r="1.2" fill-opacity=".7"/>']
+    ]);
     const iconSetNames = {line: '清简线稿', cute: '软萌圆角', solid: '柔和实心', pastel: '柔彩徽章'};
-    const categoryGlyphSets = {line: lineGlyphs, cute: cuteGlyphs, solid: solidGlyphs, pastel: solidGlyphs};
+    const categoryGlyphSets = {line: lineGlyphs, cute: cuteGlyphs, solid: stampGlyphs, pastel: solidGlyphs};
     const categoryTones = new Map([
         ['餐饮', 'food'], ['交通', 'transit'], ['购物', 'shopping'], ['校园/学习', 'study'],
         ['居住/通讯', 'home'], ['医疗', 'health'], ['娱乐', 'fun'], ['人情往来', 'gifts'], ['其他', 'other']
@@ -319,8 +335,9 @@
         if (previous && previous !== document.body.dataset.colorMode && state.prefs.onboarded !== '0') render();
     }
     function normalizedPanelOpacity(value) {
+        if (value === '' || value == null) return 75;
         const number = Number(value);
-        return Number.isFinite(number) ? Math.max(30, Math.min(100, Math.round(number))) : 75;
+        return Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : 75;
     }
     function opacitySliderVisual(percent) {
         const slider = el('panelOpacity');
@@ -329,9 +346,13 @@
         slider.style.setProperty('--opacity-fill', percent + '%');
         el('panelOpacityValue').textContent = percent + '%';
     }
+    function reflectPanelOpacity(percent) {
+        document.body.style.setProperty('--panel-opacity', (percent / 100).toFixed(2));
+        document.body.classList.toggle('zero-panel-opacity', percent === 0);
+    }
     window.previewPanelOpacity = function (value) {
         const percent = normalizedPanelOpacity(value);
-        document.body.style.setProperty('--panel-opacity', (percent / 100).toFixed(2));
+        reflectPanelOpacity(percent);
         opacitySliderVisual(percent);
     };
     window.setPanelOpacity = function (value) {
@@ -344,7 +365,7 @@
         const appearance = state.prefs.appearance || 'simple';
         document.body.dataset.appearance = appearanceNames[appearance] ? appearance : 'simple';
         document.body.dataset.iconSet = iconSetNames[state.prefs.iconSet] ? state.prefs.iconSet : 'line';
-        document.body.style.setProperty('--panel-opacity', (normalizedPanelOpacity(state.prefs.panelOpacity) / 100).toFixed(2));
+        reflectPanelOpacity(normalizedPanelOpacity(state.prefs.panelOpacity));
         const token = state.prefs.backgroundImage || '';
         if (token) {
             document.documentElement.style.setProperty('--user-bg', "url('https://appassets.androidplatform.net/receipt/" + encodeURIComponent(token) + "')");
@@ -375,9 +396,9 @@
             panel = '<div class="appearance-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div><button class="secondary-btn" onclick="chooseBackground()">' + trText('导入背景图片') + '</button>' +
                 (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>' +
                 '<div class="appearance-opacity"><div class="appearance-opacity-head"><b>' + trText('卡片不透明度') + '</b><output id="panelOpacityValue" for="panelOpacity">' + opacity + '%</output></div>' +
-                '<input id="panelOpacity" type="range" min="30" max="100" step="1" value="' + opacity + '" style="--opacity-fill:' + opacity + '%" aria-label="' + trText('卡片不透明度') + '" oninput="previewPanelOpacity(this.value)" onchange="setPanelOpacity(this.value)">' +
+                '<input id="panelOpacity" type="range" min="0" max="100" step="1" value="' + opacity + '" style="--opacity-fill:' + opacity + '%" aria-label="' + trText('卡片不透明度') + '" oninput="previewPanelOpacity(this.value)" onchange="setPanelOpacity(this.value)">' +
                 '<div class="appearance-opacity-scale"><span>' + trText('更透') + '</span><span>' + trText('更清晰') + '</span></div>' +
-                '<p class="appearance-opacity-note">' + trText(state.prefs.backgroundImage ? '数值越低，背景越明显' : '导入背景图片后可看到透出效果') + '</p></div>';
+                '<p class="appearance-opacity-note">' + trText(state.prefs.backgroundImage ? '数值越低，背景越明显；0% 时卡片底色完全透明，文字、图标和按钮仍保留。' : '导入背景图片后可看到透出效果；0% 时卡片底色完全透明，文字、图标和按钮仍保留。') + '</p></div>';
         } else {
             const modeOptions = Object.keys(colorModeNames).map(key => '<button class="display-mode-option ' + (key === currentColorMode ? 'active' : '') + '" data-color-mode="' + key + '" onclick="setColorMode(\'' + key + '\')"><span class="display-mode-icon">' + colorModeIcons[key] + '</span><span>' + trText(colorModeNames[key]) + '</span></button>').join('');
             const modeStatus = currentColorMode === 'auto'
@@ -1351,12 +1372,18 @@
         reportDrillCategory = '';
         loadReport();
     };
-    function trendDetailHtml(date) {
+    function trendDetailHtml(key) {
         if (!trendContext) return '';
-        const day = trendContext.daily.get(date) || {expense: 0, income: 0};
-        const expense = Number(day.expense || 0), income = Number(day.income || 0);
-        const parsed = new Date(date + 'T12:00:00');
-        const dateLabel = parsed.toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'});
+        const bucket = trendContext.bucketMap.get(key) || {expense: 0, income: 0};
+        const expense = Number(bucket.expense || 0), income = Number(bucket.income || 0);
+        let dateLabel;
+        if (trendContext.unit === 'month') {
+            dateLabel = new Date(key + '-01T12:00:00').toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long'});
+        } else if (trendContext.unit === 'year') {
+            dateLabel = pick(key + '年', key);
+        } else {
+            dateLabel = new Date(key + 'T12:00:00').toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'});
+        }
         if (reportDrillCategory) {
             return '<div class="trend-detail-date">' + esc(dateLabel) + '</div><div class="trend-detail-grid single"><div class="trend-value expense"><span>' +
                 esc(categoryDisplayName(reportDrillCategory) + ' · ' + trText('净支出')) + '</span><b>' + money(expense) + '</b></div></div>';
@@ -1368,25 +1395,25 @@
             '<div class="trend-value income"><span>' + trText('收入') + '</span><b>' + money(income) + '</b></div>' +
             '<div class="trend-value' + balanceClass + '"><span>' + trText('结余') + '</span><b>' + money(balance) + '</b></div></div>';
     }
-    window.selectTrendDay = function (date) {
-        if (!trendContext || date < trendContext.data.from || date >= trendContext.data.to) return;
-        trendSelectedDate = date;
+    window.selectTrendDay = function (key) {
+        if (!trendContext || !trendContext.bucketMap.has(key)) return;
+        trendSelectedDate = key;
+        const bucket = trendContext.bucketMap.get(key);
         const svg = document.querySelector('#trendChart svg.chart');
         const focus = el('trendFocus');
-        const index = Math.round((Date.parse(date) - trendContext.begin) / 86400000);
         if (svg && focus) {
             const markerWidth = Math.max(trendContext.step, 3);
-            const x = Math.max(0, Math.min(320 - markerWidth, (index + 0.5) * trendContext.step - markerWidth / 2));
+            const x = Math.max(0, Math.min(320 - markerWidth, (bucket.index + 0.5) * trendContext.step - markerWidth / 2));
             focus.setAttribute('x', x);
             focus.setAttribute('width', markerWidth);
             focus.style.opacity = '1';
-            svg.querySelectorAll('.chart-bar').forEach(bar => bar.classList.toggle('trend-dim', bar.dataset.trendDate !== date));
-            svg.setAttribute('aria-label', date + ' · ' + (trendDetailHtml(date).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()));
+            svg.querySelectorAll('.chart-bar').forEach(bar => bar.classList.toggle('trend-dim', bar.dataset.trendDate !== key));
+            svg.setAttribute('aria-label', key + ' · ' + (trendDetailHtml(key).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()));
         }
         const detail = el('trendDetail');
         if (detail) {
             detail.className = 'trend-detail';
-            detail.innerHTML = trendDetailHtml(date);
+            detail.innerHTML = trendDetailHtml(key);
         }
     };
     window.selectTrendAt = function (event, svg) {
@@ -1394,9 +1421,8 @@
         const box = svg.getBoundingClientRect();
         if (!box.width) return;
         const x = Math.max(0, Math.min(319.999, (event.clientX - box.left) / box.width * 320));
-        const index = Math.min(trendContext.days - 1, Math.floor(x / trendContext.step));
-        const date = new Date(trendContext.begin + index * 86400000).toISOString().slice(0, 10);
-        window.selectTrendDay(date);
+        const index = Math.min(trendContext.buckets.length - 1, Math.floor(x / trendContext.step));
+        window.selectTrendDay(trendContext.buckets[index].key);
         svg.focus({preventScroll: true});
     };
     window.handleTrendKey = function (event, svg) {
@@ -1404,59 +1430,102 @@
         const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
         if (!keys.includes(event.key)) return;
         event.preventDefault();
-        const current = trendSelectedDate
-            ? Math.round((Date.parse(trendSelectedDate) - trendContext.begin) / 86400000)
-            : -1;
+        const selected = trendContext.bucketMap.get(trendSelectedDate);
+        const current = selected ? selected.index : -1;
         if (event.key === 'Enter' || event.key === ' ') {
-            if (current < 0) window.selectTrendDay(new Date(trendContext.begin).toISOString().slice(0, 10));
+            if (current < 0) window.selectTrendDay(trendContext.buckets[0].key);
             return;
         }
         let next = current;
         if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = trendContext.days - 1;
+        else if (event.key === 'End') next = trendContext.buckets.length - 1;
         else if (event.key === 'ArrowRight') next = current < 0 ? 0 : current + 1;
-        else if (event.key === 'ArrowLeft') next = current < 0 ? trendContext.days - 1 : current - 1;
-        next = Math.max(0, Math.min(trendContext.days - 1, next));
-        const date = new Date(trendContext.begin + next * 86400000).toISOString().slice(0, 10);
-        window.selectTrendDay(date);
+        else if (event.key === 'ArrowLeft') next = current < 0 ? trendContext.buckets.length - 1 : current - 1;
+        next = Math.max(0, Math.min(trendContext.buckets.length - 1, next));
+        window.selectTrendDay(trendContext.buckets[next].key);
         svg.focus({preventScroll: true});
     };
+    function trendBucketsFor(data) {
+        const days = Math.round((Date.parse(data.to) - Date.parse(data.from)) / 86400000);
+        const unit = days <= 31 ? 'day' : days <= 366 ? 'month' : 'year';
+        const buckets = [], bucketMap = new Map();
+        function add(key) {
+            const bucket = {key: key, index: buckets.length, expenseCents: 0, incomeCents: 0, expense: 0, income: 0};
+            buckets.push(bucket);
+            bucketMap.set(key, bucket);
+        }
+        if (unit === 'day') {
+            for (let offset = 0; offset < days; offset++) add(shiftDay(data.from, offset));
+        } else {
+            const end = new Date(data.to + 'T12:00:00');
+            const start = new Date(data.from + 'T12:00:00');
+            const cursor = unit === 'month'
+                ? new Date(start.getFullYear(), start.getMonth(), 1, 12)
+                : new Date(start.getFullYear(), 0, 1, 12);
+            while (cursor < end) {
+                const key = localDate(cursor).slice(0, unit === 'month' ? 7 : 4);
+                add(key);
+                if (unit === 'month') cursor.setMonth(cursor.getMonth() + 1);
+                else cursor.setFullYear(cursor.getFullYear() + 1);
+            }
+        }
+        for (const day of data.daily || []) {
+            const key = unit === 'day' ? day.date : unit === 'month' ? day.date.slice(0, 7) : day.date.slice(0, 4);
+            const bucket = bucketMap.get(key);
+            if (!bucket) continue;
+            bucket.expenseCents += Math.round(Number(day.expense || 0) * 100);
+            bucket.incomeCents += Math.round(Number(day.income || 0) * 100);
+        }
+        for (const bucket of buckets) {
+            bucket.expense = bucket.expenseCents / 100;
+            bucket.income = bucket.incomeCents / 100;
+            delete bucket.expenseCents;
+            delete bucket.incomeCents;
+        }
+        return {unit: unit, buckets: buckets, bucketMap: bucketMap};
+    }
     function trend(data) {
         if (!data.daily.length) {
             trendContext = null;
             trendSelectedDate = '';
             return '<div class="empty">' + pick('暂无交易', 'No transactions in this period') + '</div>';
         }
-        const begin = Date.parse(data.from), end = Date.parse(data.to);
-        const days = Math.round((end - begin) / 86400000);
-        const step = 320 / days;
-        const width = Math.min(20, step / 2.5);
-        const high = data.daily.reduce((m, day) => Math.max(m, day.expense, day.income), 0);
-        const low = data.daily.reduce((m, day) => Math.min(m, day.expense), 0);
+        const aggregation = trendBucketsFor(data);
+        const unit = aggregation.unit, buckets = aggregation.buckets, bucketMap = aggregation.bucketMap;
+        const step = 320 / buckets.length;
+        const maxBarWidth = unit === 'day' ? 20 : unit === 'month' ? 34 : 46;
+        const width = Math.min(maxBarWidth, step / 2.5);
+        const high = buckets.reduce((max, bucket) => Math.max(max, bucket.expense, bucket.income), 0);
+        const low = buckets.reduce((min, bucket) => Math.min(min, bucket.expense), 0);
         const scale = 125 / (high - low || 1);
         const zero = 10 + high * scale;
-        trendContext = {data: data, daily: new Map(data.daily.map(day => [day.date, day])), begin: begin, days: days, step: step};
-        if (trendSelectedDate && (trendSelectedDate < data.from || trendSelectedDate >= data.to)) trendSelectedDate = '';
-        function bar(date, series, x, value, color) {
-            const h = Math.abs(value) * scale;
-            if (!h) return '';
-            return '<rect class="chart-bar" data-trend-date="' + date + '" data-trend-series="' + series + '" x="' + x + '" y="' + (value > 0 ? zero - h : zero) + '" width="' + width + '" height="' + h + '" fill="' + color + '"/>';
+        trendContext = {data: data, unit: unit, buckets: buckets, bucketMap: bucketMap, step: step};
+        if (trendSelectedDate && !bucketMap.has(trendSelectedDate)) trendSelectedDate = '';
+        function bar(key, series, x, value, color) {
+            const height = Math.abs(value) * scale;
+            if (!height) return '';
+            return '<rect class="chart-bar" data-trend-date="' + key + '" data-trend-series="' + series + '" x="' + x + '" y="' + (value > 0 ? zero - height : zero) + '" width="' + width + '" height="' + height + '" fill="' + color + '"/>';
         }
-        const bars = data.daily.map(day => {
-            const index = Math.round((Date.parse(day.date) - begin) / 86400000);
-            const center = (index + 0.5) * step;
-            return bar(day.date, 'expense', center - width, day.expense, getComputedStyle(document.body).getPropertyValue('--chart-expense').trim() || '#bd6d32') +
-                bar(day.date, 'income', center, day.income, getComputedStyle(document.body).getPropertyValue('--chart-income').trim() || '#356ac3');
+        const expenseColor = getComputedStyle(document.body).getPropertyValue('--chart-expense').trim() || '#bd6d32';
+        const incomeColor = getComputedStyle(document.body).getPropertyValue('--chart-income').trim() || '#356ac3';
+        const bars = buckets.map(bucket => {
+            const center = (bucket.index + 0.5) * step;
+            return bar(bucket.key, 'expense', center - width, bucket.expense, expenseColor) +
+                bar(bucket.key, 'income', center, bucket.income, incomeColor);
         }).join('');
         const legend = '<div class="legend"><span>' + pick('净支出', 'Net spending') + '</span>' +
             (reportDrillCategory ? '' : '<span>' + trText('收入') + '</span>') + '</div>';
-        const label = trText('收支趋势图，点击或使用方向键选择日期');
-        return legend +
-            '<div class="trend-detail idle" id="trendDetail">' + trText('点击趋势图查看当天具体收支') + '</div>' +
+        const scaleLabel = trText(unit === 'day' ? '按天汇总' : unit === 'month' ? '按月汇总' : '按年汇总');
+        const idle = trText(unit === 'day' ? '点击趋势图查看当天具体收支' : unit === 'month' ? '点击趋势图查看每月具体收支' : '点击趋势图查看每年具体收支');
+        const label = trText(unit === 'day' ? '收支趋势图，点击或使用方向键选择日期' : unit === 'month' ? '收支趋势图，点击或使用方向键选择月份' : '收支趋势图，点击或使用方向键选择年份');
+        const firstLabel = unit === 'day' ? data.from : buckets[0].key;
+        const lastLabel = unit === 'day' ? new Date(Date.parse(data.to) - 86400000).toISOString().slice(0, 10) : buckets[buckets.length - 1].key;
+        return '<div class="trend-meta">' + legend + '<span class="trend-granularity">' + esc(scaleLabel) + '</span></div>' +
+            '<div class="trend-detail idle" id="trendDetail">' + idle + '</div>' +
             '<svg class="chart" viewBox="0 0 320 145" preserveAspectRatio="none" tabindex="0" role="group" aria-label="' + esc(label) + '" onclick="selectTrendAt(event,this)" onkeydown="handleTrendKey(event,this)">' +
             '<rect id="trendFocus" class="chart-focus" x="0" y="2" width="0" height="141" rx="4"/>' +
             '<path stroke="' + (getComputedStyle(document.body).getPropertyValue('--line').trim() || '#c4cec6') + '" d="M0 ' + zero + 'h320"/>' + bars + '</svg>' +
-            '<div class="chart-labels"><span>' + esc(data.from) + '</span><span>' + new Date(end - 86400000).toISOString().slice(0,10) + '</span></div>';
+            '<div class="chart-labels"><span>' + esc(firstLabel) + '</span><span>' + esc(lastLabel) + '</span></div>';
     }
     function renderReport(data) {
         const rows = data.transactions || [];
