@@ -42,6 +42,15 @@
         '确认恢复': 'Confirm reset', '确认清空': 'Confirm clear', '没有导入错误': 'No import errors', '没有交易记录': 'No transactions yet',
         '未设置预算': 'No budget set', '余额未设置': 'Balance not set',
         '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。': 'Your data stays on this device. You can add accounts, budgets, or import a bill later.',
+        '欢迎使用拾账': 'Welcome to Pocket Ledger', '开始使用': 'Get started',
+        '个性化界面': 'Personalize the interface', '更换背景图片': 'Change background',
+        '导入一张背景图片，再拖动滑块调整卡片透明度，预览会同步变化。': 'Choose a background, then adjust card opacity. The preview updates as you move the slider.',
+        '界面预览': 'Interface preview', '卡片预览': 'Card preview',
+        '稍后可在“设置 → 外观与背景”中继续修改。': 'You can change this later in Settings → Appearance.',
+        '在微信按下面的路径导出账单，再回到拾账首页点击“导入微信账单”。': 'Export the bill in WeChat using the path below, then tap Import WeChat bill on the Home screen.',
+        '微信账单导出路径': 'WeChat bill export path', '微信': 'WeChat', '我': 'Me', '服务': 'Services',
+        '钱包': 'Wallet', '账单': 'Bills', '右上角 → 下载账单': 'Top right → Download bill',
+        '用于个人对账': 'For personal reconciliation',
         '记住“交易对方 + 商品”分类规则': 'Remember this merchant + item rule', '添加小票图片': 'Add receipt image',
         '分类预算': 'Category budgets', '本月结余': 'Net this month', '月预算使用': 'Monthly budget used', '账户余额未设置': 'Balance not set',
         '界面语言': 'Language', '导入': 'Import', '查看报表 ↗': 'View reports ↗', '批量指定账户': 'Assign account', '删除选中': 'Delete selected', '取消选择': 'Cancel selection', '交易时间': 'Transaction time', '开始日期': 'Start date', '结束日期': 'End date', '应用日期范围': 'Apply date range', '清除日期范围': 'Clear date range',
@@ -481,7 +490,7 @@
     };
     function showBackgroundCrop(token) {
         backgroundDraft = token;
-        show('<div class="sheet-head"><h2>' + pick('裁切背景图片', 'Crop background') + '</h2><button class="close" onclick="closeModal()">×</button></div>' +
+        show('<div class="sheet-head"><h2>' + pick('裁切背景图片', 'Crop background') + '</h2><button class="close" onclick="closeBackgroundCrop()">×</button></div>' +
             '<p class="crop-help">' + pick('拖动图片调整位置，使用滑块缩放，框内区域会作为背景。', 'Drag to position and use the slider to zoom. The framed area becomes the background.') + '</p>' +
             '<div class="crop-preview" id="cropPreview"><img id="cropImage" src="https://appassets.androidplatform.net/receipt/' + encodeURIComponent(token) + '"><div class="crop-window"></div></div>' +
             '<div class="crop-controls"><span>−</span><input id="cropZoom" type="range" min="1" max="2.5" step="0.01" value="1"><span>＋</span></div>' +
@@ -534,6 +543,12 @@
         };
         updateReceiptRetention();
     }
+    window.closeBackgroundCrop = function () {
+        if (el('cropSave')?.dataset.saving) return;
+        closeModal();
+        if (state.prefs.onboarded === '0') welcome(true);
+        else openAppearance('background');
+    };
     window.setAppearance = function (key) {
         if (!appearanceNames[key]) return;
         state.prefs.appearance = key;
@@ -558,7 +573,8 @@
         applyAppearance();
         native('setPref', 'backgroundImage', '');
         updateReceiptRetention();
-        openAppearance();
+        if (state.prefs.onboarded === '0') welcome(true);
+        else openAppearance();
         settings();
     };
     window.today = function () {
@@ -2293,19 +2309,39 @@
         closeModal();
     };
 
-    function welcome() {
-        if (el('modal').classList.contains('show')) return;
-        show(sheetHeader('拾账 · Pocket Ledger') + '<p class="settings-note" id="intro"></p>' +
-            '<select id="lang" onchange="welcomeLanguage()"><option value="zh">中文</option><option value="en">English</option></select>' +
-            '<button class="save-btn" id="start" onclick="finishWelcome()"></button>');
+    function welcome(force) {
+        if (!force && el('modal').classList.contains('show')) return;
+        const opacity = normalizedPanelOpacity(state.prefs.panelOpacity);
+        const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
+        const wechatImportSteps = ['微信', '我', '服务', '钱包', '账单', '右上角 → 下载账单', '用于个人对账'];
+        show('<div class="sheet-head"><h2>' + trText('欢迎使用拾账') + '</h2><button class="close" onclick="finishWelcome()" aria-label="' +
+            pick('关闭', 'Close') + '">×</button></div>' +
+            '<p class="welcome-intro" id="intro">' + trText('所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。') + '</p>' +
+            '<div class="welcome-language"><label for="lang">' + trText('界面语言') + '</label>' +
+            '<select id="lang" onchange="welcomeLanguage()"><option value="zh">中文</option><option value="en">English</option></select></div>' +
+            '<section class="welcome-personalize"><h3>' + trText('个性化界面') + '</h3>' +
+            '<p>' + trText('导入一张背景图片，再拖动滑块调整卡片透明度，预览会同步变化。') + '</p>' +
+            '<div class="welcome-preview" role="img" aria-label="' + trText('界面预览') + '">' +
+            '<div class="welcome-preview-card"><span>' + trText('卡片预览') + '</span><b>¥ 128.00</b></div></div>' +
+            '<div class="welcome-background"><div><b>' + trText('背景图片') + '</b><span id="backgroundStatus">' + background + '</span></div>' +
+            '<button class="secondary-btn" onclick="chooseBackground()">' + trText(state.prefs.backgroundImage ? '更换背景图片' : '导入背景图片') + '</button>' +
+            (state.prefs.backgroundImage ? '<button class="text-btn" onclick="clearBackground()">' + trText('清除背景图片') + '</button>' : '') + '</div>' +
+            '<div class="appearance-opacity"><div class="appearance-opacity-head"><b>' + trText('卡片不透明度') + '</b><output id="panelOpacityValue" for="panelOpacity">' + opacity + '%</output></div>' +
+            '<input id="panelOpacity" type="range" min="0" max="100" step="1" value="' + opacity + '" style="--opacity-fill:' + opacity + '%" aria-label="' + trText('卡片不透明度') + '" oninput="previewPanelOpacity(this.value)" onchange="setPanelOpacity(this.value)">' +
+            '<div class="appearance-opacity-scale"><span>' + trText('更透') + '</span><span>' + trText('更清晰') + '</span></div>' +
+            '<p class="appearance-opacity-note">' + trText('数值越低，背景越明显；0% 时卡片底色完全透明，文字、图标和按钮仍保留。') + '</p></div></section>' +
+            '<section class="welcome-import-guide"><h3>' + trText('导入微信账单') + '</h3>' +
+            '<p>' + trText('在微信按下面的路径导出账单，再回到拾账首页点击“导入微信账单”。') + '</p>' +
+            '<ol class="welcome-import-steps" aria-label="' + trText('微信账单导出路径') + '">' +
+            wechatImportSteps.map(step => '<li>' + trText(step) + '</li>').join('') + '</ol></section>' +
+            '<button class="save-btn" id="start" onclick="finishWelcome()">' + trText('开始使用') + '</button>' +
+            '<p class="welcome-later">' + trText('稍后可在“设置 → 外观与背景”中继续修改。') + '</p>');
         el('lang').value = state.prefs.language;
-        welcomeLanguage();
     }
     window.welcomeLanguage = function () {
-        const en = el('lang').value === 'en';
-        const text = '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。';
-        el('intro').textContent = en ? translations[text] : text;
-        el('start').textContent = en ? 'Get started' : '开始使用';
+        state.prefs.language = el('lang').value === 'en' ? 'en' : 'zh';
+        native('setPref', 'language', state.prefs.language);
+        welcome(true);
     };
     window.finishWelcome = function () {
         state.prefs.language = el('lang').value;
@@ -2501,7 +2537,8 @@
                 state.prefs.backgroundImage = value;
                 backgroundDraft = '';
                 applyAppearance();
-                openAppearance();
+                if (state.prefs.onboarded === '0') welcome(true);
+                else openAppearance();
                 settings();
                 break;
             case 'backgroundSource':
