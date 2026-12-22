@@ -599,6 +599,114 @@ public final class DatabaseTest {
         assertEquals(0, new JSONObject(ledger.snapshot("")).getJSONArray("transactions").length());
     }
 
+    @Test public void futureReportBalanceUsesActualBalanceInsteadOfProjectingUnspentTransactions() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        String futureMonth = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"))
+                .plusMonths(2).withDayOfMonth(1).toString();
+        String reportStart = futureMonth.substring(0, 7) + "-01";
+        String reportEnd = java.time.LocalDate.parse(reportStart).plusMonths(1).toString();
+        ledger.saveTransaction(expense("future-installment", futureMonth, 100)
+                .put("installmentCount", 2));
+        ledger.saveTransaction(expense("future-expense", futureMonth, 50));
+
+        assertBalance("现金", 950);
+        JSONObject futureReport = ledger.totals(reportStart, reportEnd, "");
+        assertEquals(950, futureReport.getDouble("balance"), 0.001);
+        assertTrue(futureReport.getBoolean("balanceCurrent"));
+        JSONObject historicalReport = ledger.totals("2026-01-01", "2026-02-01", "");
+        assertEquals(1000, historicalReport.getDouble("balance"), 0.001);
+        assertTrue(!historicalReport.getBoolean("balanceCurrent"));
+    }
+
+    @Test public void reportBalanceChangesAtTodayAndKeepsFutureInstallmentsScheduled() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        String tomorrow = today.plusDays(1).toString();
+        ledger.saveTransaction(expense("current-installment", today.toString(), 100)
+                .put("installmentCount", 2));
+        ledger.saveTransaction(new JSONObject().put("date", today.plusMonths(1).atTime(12, 0).toString())
+                .put("kind", "收入").put("direction", "收入").put("amount", 30)
+                .put("account", "现金").put("merchant", "待入账"));
+
+        assertBalance("现金", 980);
+        JSONObject todayReport = ledger.totals(today.toString(), tomorrow, "");
+        assertEquals(980, todayReport.getDouble("balance"), 0.001);
+        assertTrue(todayReport.getBoolean("balanceCurrent"));
+        JSONObject yesterdayReport = ledger.totals(today.minusDays(1).toString(), today.toString(), "");
+        assertEquals(1000, yesterdayReport.getDouble("balance"), 0.001);
+        assertTrue(!yesterdayReport.getBoolean("balanceCurrent"));
+    }
+
+    @Test public void reportDoesNotPresentAPartialTotalWhenAnotherAccountHasNoBalance() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        ledger.addAccount("银行卡", null, null);
+        JSONObject first = ledger.totals("2026-01-01", "2026-02-01", "");
+        assertEquals(1000, first.getDouble("balance"), 0.001);
+        assertTrue(!first.getBoolean("balanceComplete"));
+
+        ledger.addAccount("银行卡", 50000L, null);
+        JSONObject complete = ledger.totals("2026-01-01", "2026-02-01", "");
+        assertEquals(1500, complete.getDouble("balance"), 0.001);
+        assertTrue(complete.getBoolean("balanceComplete"));
+    }
+
+    @Test public void assetTrendShowsHistoricalClosingBalanceAndStopsAtToday() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        ledger.addAccount("银行卡", 50000L, "2026-01-01");
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        String yesterday = today.minusDays(1).toString();
+        String tomorrow = today.plusDays(1).toString();
+        ledger.saveTransaction(expense("old-expense", yesterday, 20));
+        ledger.saveTransaction(new JSONObject().put("date", today + "T12:00:00")
+                .put("kind", "收入").put("direction", "收入").put("amount", 30)
+                .put("account", "现金").put("merchant", "退款入账"));
+
+        JSONObject report = ledger.totals(yesterday, tomorrow, "");
+        assertEquals("day", report.getString("assetTrendUnit"));
+        JSONArray points = report.getJSONArray("assetTrend");
+        assertEquals(2, points.length());
+        assertEquals(yesterday, points.getJSONObject(0).getString("key"));
+        assertEquals(1480, points.getJSONObject(0).getDouble("balance"), 0.001);
+        assertEquals(today.toString(), points.getJSONObject(1).getString("key"));
+        assertEquals(1510, points.getJSONObject(1).getDouble("balance"), 0.001);
+        assertEquals(1510, report.getDouble("balance"), 0.001);
+
+        JSONObject yesterdayOnly = ledger.totals(yesterday, today.toString(), "");
+        assertEquals(1, yesterdayOnly.getJSONArray("assetTrend").length());
+        assertEquals(1480, yesterdayOnly.getJSONArray("assetTrend").getJSONObject(0).getDouble("balance"), 0.001);
+
+        JSONObject futureOnly = ledger.totals(tomorrow, today.plusDays(2).toString(), "");
+        assertEquals(0, futureOnly.getJSONArray("assetTrend").length());
+    }
+
+    @Test public void categoryTrendsSeparateEveryExpenseAndIncomeCategoryForDailyBuckets() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        ledger.addCategory("工资", "");
+        long breakfastId = ledger.saveTransaction(expense("breakfast", "2026-03-02", 10)
+                .put("category", "早餐"));
+        ledger.saveTransaction(new JSONObject(expense("breakfast-refund", "2026-03-03", 2).toString())
+                .put("kind", "退款").put("direction", "收入").put("category", "")
+                .put("originalId", breakfastId));
+        ledger.saveTransaction(new JSONObject().put("date", "2026-03-05T12:00:00")
+                .put("kind", "收入").put("direction", "收入").put("amount", 100)
+                .put("account", "现金").put("merchant", "公司").put("category", "工资"));
+
+        JSONArray trends = ledger.totals("2026-03-01", "2026-04-01", "").getJSONArray("categoryTrends");
+        JSONObject breakfast = find(trends, "category", "早餐");
+        assertEquals("expense", breakfast.getString("kind"));
+        assertEquals(8, breakfast.getDouble("total"), 0.001);
+        assertEquals(31, breakfast.getJSONArray("points").length());
+        assertEquals(10, find(breakfast.getJSONArray("points"), "date", "2026-03-02").getDouble("amount"), 0.001);
+        assertEquals(-2, find(breakfast.getJSONArray("points"), "date", "2026-03-03").getDouble("amount"), 0.001);
+        assertEquals(8, find(trends, "category", "餐饮").getDouble("total"), 0.001);
+
+        JSONObject salary = find(trends, "category", "工资");
+        assertEquals("income", salary.getString("kind"));
+        assertEquals(100, salary.getDouble("total"), 0.001);
+        assertEquals(100, find(salary.getJSONArray("points"), "date", "2026-03-05").getDouble("amount"), 0.001);
+        assertEquals(0, find(salary.getJSONArray("points"), "date", "2026-03-06").getDouble("amount"), 0.001);
+    }
+
     @Test public void reimbursementOffsetsSpendingWithoutBecomingIncomeAndExclusionKeepsCashFlow() throws Exception {
         ledger.addAccount("现金", 100000L, "2026-01-01");
         try {

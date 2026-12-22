@@ -192,6 +192,41 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .chart-focus{fill:var(--accent-soft);stroke:color-mix(in srgb,var(--accent) 42%,transparent);stroke-width:1;opacity:0;pointer-events:none}
 .chart-bar{transition:opacity .16s}
 .chart-bar.trend-dim{opacity:.24}
+.asset-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.asset-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.asset-title-icon,.asset-chart-icon{display:grid;place-items:center;flex:none;border-radius:11px}
+.asset-title-icon{width:31px;height:31px;background:var(--rich-color,var(--chart-expense));color:#fff;box-shadow:0 5px 12px color-mix(in srgb,var(--rich-color,var(--chart-expense)) 22%,transparent)}
+.asset-title-icon svg{width:16px;height:16px}
+.asset-title-copy{min-width:0}
+.asset-title-copy b{display:block;font-size:14px;line-height:1.15;color:var(--ink)}
+.asset-title-copy span{display:block;margin-top:3px;color:var(--muted);font-size:10px;line-height:1.2;white-space:nowrap}
+.asset-chart-icon{width:31px;height:31px;background:var(--surface-soft);color:var(--muted)}
+.asset-chart-icon svg{width:17px;height:17px}
+.asset-selection{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:30px;margin:1px 0 6px;padding:5px 10px;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft);color:var(--ink);font-size:12px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums}
+.asset-selection.idle{color:var(--muted);font-weight:500}
+.asset-selection b{overflow-wrap:anywhere}
+.asset-selection .asset-chevron{flex:none;margin-left:1px;color:var(--ink);font-size:17px;font-weight:400;line-height:.75}
+.series-controls{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:2px 0 9px}
+.series-kind-tabs{display:inline-flex;padding:3px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--line)}
+.series-kind-tabs button{min-width:43px;min-height:30px;padding:4px 9px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:11px;font-weight:650}
+.series-kind-tabs button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 5px color-mix(in srgb,var(--ink) 10%,transparent)}
+.series-kind-tabs button:disabled{opacity:.38}
+.series-category-select{position:relative;min-width:0}
+.series-category-select span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.series-category-select select{width:100%;min-width:0;min-height:38px;padding:6px 27px 6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--ink);font-size:11px;font-weight:600;appearance:none;text-overflow:ellipsis}
+.series-category-select:after{content:'⌄';position:absolute;right:10px;top:50%;transform:translateY(-57%);color:var(--muted);font-size:15px;pointer-events:none}
+.asset-plot{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:stretch;gap:5px}
+.asset-y-axis{display:flex;flex-direction:column;justify-content:space-between;height:145px;padding:3px 0 7px;color:var(--muted);font-size:9px;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+.asset-plot .chart{min-width:0}
+.asset-grid{stroke:var(--line);stroke-width:.8;stroke-dasharray:2 4;vector-effect:non-scaling-stroke;opacity:.72}
+.rich-trend .chart-focus{fill:none;stroke:var(--muted);stroke-width:.8;stroke-dasharray:2 4;vector-effect:non-scaling-stroke}
+.asset-area{fill:url(#assetAreaGradient);pointer-events:none}
+.asset-gradient-top{stop-color:var(--rich-color,var(--chart-expense));stop-opacity:.3}
+.asset-gradient-bottom{stop-color:var(--rich-color,var(--chart-expense));stop-opacity:0}
+.asset-line{fill:none;stroke:var(--rich-color,var(--chart-expense));stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.asset-point{fill:var(--rich-color,var(--chart-expense));stroke:var(--card);stroke-width:2.4;vector-effect:non-scaling-stroke;opacity:0;transition:opacity .16s;pointer-events:none}
+.asset-point.selected{opacity:1}
+.asset-x-labels{display:flex;justify-content:space-between;gap:8px;margin-left:39px;color:var(--muted);font-size:10px;line-height:1.2}
 .trend-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .trend-meta .legend{margin-bottom:0}
 .trend-granularity{flex:none;padding:2px 7px;border-radius:99px;background:var(--surface-soft);color:var(--muted);font-size:10px;font-weight:650;line-height:1.4}
@@ -472,7 +507,9 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
         <button class="chip arrow-btn" onclick="shiftReport(1)">›</button>
     </div>
     <div class="metric-grid" id="reportMetrics"></div>
-<div class="chart-card"><h3 data-key="收支趋势">收支趋势</h3><div id="trendChart"></div></div>
+<div class="chart-card" id="assetTrendCard"><div id="assetTrendChart"></div></div>
+<div class="chart-card" id="flowTrendCard"><h3 data-key="收支趋势">收支趋势</h3><div id="trendChart"></div></div>
+<div class="chart-card" id="categoryTrendCard"><div id="categoryTrendChart"></div></div>
 <div class="chart-card"><div class="chart-heading"><h3 data-key="消费占比">消费占比</h3><span class="chart-hint" id="categoryShareHint"></span></div><div id="categoryShare"></div></div>
 <div class="chart-card"><div class="chart-heading"><h3 data-key="分类消费">分类消费</h3><span class="chart-hint" data-key="点小分类查看金额与流水">点小分类查看金额与流水</span></div><div id="reportCategories"></div></div>
 <div class="chart-card" id="categoryTransactionCard" style="display:none"><h3 id="categoryTransactionTitle">分类交易</h3><div class="transactions" id="categoryTransactions"></div></div>

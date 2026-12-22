@@ -15,8 +15,10 @@ import java.math.RoundingMode;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -498,6 +500,7 @@ public final class Database extends SQLiteOpenHelper {
             long income = 0;
             Map<String, Long> leafTotals = new LinkedHashMap<>();
             Map<String, long[]> dailyTotals = new TreeMap<>();
+            Map<String, Map<String, Map<String, Long>>> categoryDaily = new LinkedHashMap<>();
             JSONArray selectedRows = new JSONArray();
             JSONArray rows = transactions(db, "WHERE t.date>=? AND t.date<?", new String[]{from, to});
             for (int index = 0; index < rows.length(); index++) {
@@ -508,9 +511,12 @@ public final class Database extends SQLiteOpenHelper {
                 String day = date.length() >= 10 ? date.substring(0, 10) : date;
                 long amount = moneyCents(row.optDouble("amount"));
                 if (row.optBoolean("excludeStats")) continue;
-                if (selected.isEmpty() && kind.equals("收入") && !row.optString("status").equals("待确认")) {
-                    income += amount;
-                    dailyTotals.computeIfAbsent(day, ignored -> new long[2])[1] += amount;
+                if (kind.equals("收入") && !row.optString("status").equals("待确认")) {
+                    addCategoryTrend(categoryDaily, "income", row.optString("category"), day, amount, parents);
+                    if (selected.isEmpty()) {
+                        income += amount;
+                        dailyTotals.computeIfAbsent(day, ignored -> new long[2])[1] += amount;
+                    }
                     continue;
                 }
 
@@ -522,8 +528,9 @@ public final class Database extends SQLiteOpenHelper {
                         JSONObject part = parts.optJSONObject(partIndex);
                         if (part == null) continue;
                         String name = displayCategory(part.optString("category"));
-                        if (!selected.isEmpty() && !categoryMatches(name, selected, parents)) continue;
                         long partAmount = moneyCents(part.optDouble("amount"));
+                        addCategoryTrend(categoryDaily, "expense", name, day, partAmount, parents);
+                        if (!selected.isEmpty() && !categoryMatches(name, selected, parents)) continue;
                         expense += partAmount;
                         leafTotals.merge(name, partAmount, Long::sum);
                         dailyTotals.computeIfAbsent(day, ignored -> new long[2])[0] += partAmount;
@@ -531,8 +538,9 @@ public final class Database extends SQLiteOpenHelper {
                     }
                 } else if (kind.equals("支出") || ((kind.equals("退款") || kind.equals("报销")) && row.optLong("originalId") > 0)) {
                     String name = displayCategory(row.optString("category"));
+                    long signed = kind.equals("支出") ? amount : -amount;
+                    addCategoryTrend(categoryDaily, "expense", name, day, signed, parents);
                     if (selected.isEmpty() || categoryMatches(name, selected, parents)) {
-                        long signed = kind.equals("支出") ? amount : -amount;
                         expense += signed;
                         leafTotals.merge(name, signed, Long::sum);
                         dailyTotals.computeIfAbsent(day, ignored -> new long[2])[0] += signed;
@@ -569,6 +577,12 @@ public final class Database extends SQLiteOpenHelper {
             result.put("expense", expense / 100.0);
             result.put("income", income / 100.0);
             result.put("balance", balanceAt(db, to) / 100.0);
+            result.put("balanceCurrent", reportUsesCurrentBalance(to));
+            result.put("balanceComplete", allAccountBalancesKnown(db));
+            String trendUnit = assetTrendUnit(from, to);
+            result.put("assetTrendUnit", trendUnit);
+            result.put("assetTrend", assetTrend(db, from, to));
+            result.put("categoryTrends", categoryTrends(categoryDaily, trendUnit, from, to));
             result.put("budget", scalar(db, "SELECT total_cents FROM budgets WHERE month=?", new String[]{from.substring(0, 7)}) / 100.0);
             result.put("selectedCategory", selected);
             result.put("categories", categories);
@@ -887,7 +901,180 @@ public final class Database extends SQLiteOpenHelper {
     private static final String CURRENT_BALANCE_EFFECT = "CASE WHEN installment_plan<>'' AND " +
             "substr(date,1,10)>date('now','+8 hours') THEN 0 ELSE " + BALANCE_EFFECT + " END";
 
+    private boolean reportUsesCurrentBalance(String toExclusive) {
+        String boundaryDay = toExclusive.length() >= 10 ? toExclusive.substring(0, 10) : toExclusive;
+        // A report that includes today or a later date has no actual future closing balance. Keep
+        // using the same current-balance equation as the home screen instead of pre-deducting
+        // scheduled installments or other future entries as if their dates had already arrived.
+        return boundaryDay.compareTo(todayChina()) > 0;
+    }
+
+    private long currentBalance(SQLiteDatabase db) {
+        String sql = "SELECT COALESCE(SUM(snapshot_cents+COALESCE((SELECT SUM(" + CURRENT_BALANCE_EFFECT + ") " +
+                "FROM transactions),0)),0) FROM accounts WHERE snapshot_cents IS NOT NULL";
+        return scalar(db, sql, null);
+    }
+
+    private boolean allAccountBalancesKnown(SQLiteDatabase db) {
+        try (Cursor cursor = db.rawQuery("SELECT COUNT(*),COUNT(snapshot_cents) FROM accounts", null)) {
+            return cursor.moveToFirst() && cursor.getLong(0) > 0 && cursor.getLong(0) == cursor.getLong(1);
+        }
+    }
+
+    private static void addCategoryTrend(
+            Map<String, Map<String, Map<String, Long>>> categoryDaily,
+            String kind,
+            String rawName,
+            String day,
+            long amount,
+            Map<String, String> parents) {
+        if (amount == 0) return;
+        String leaf = displayCategory(rawName);
+        String root = categoryRoot(leaf, parents);
+        Map<String, Map<String, Long>> byCategory = categoryDaily.computeIfAbsent(kind, ignored -> new LinkedHashMap<>());
+        byCategory.computeIfAbsent(root, ignored -> new TreeMap<>()).merge(day, amount, Long::sum);
+        if (!leaf.equals(root)) {
+            byCategory.computeIfAbsent(leaf, ignored -> new TreeMap<>()).merge(day, amount, Long::sum);
+        }
+    }
+
+    private JSONArray categoryTrends(
+            Map<String, Map<String, Map<String, Long>>> categoryDaily,
+            String unit,
+            String from,
+            String toExclusive) throws JSONException {
+        JSONArray result = new JSONArray();
+        for (String kind : new String[]{"expense", "income"}) {
+            Map<String, Map<String, Long>> byCategory = categoryDaily.get(kind);
+            if (byCategory == null) continue;
+            List<Map.Entry<String, Map<String, Long>>> sorted = new ArrayList<>(byCategory.entrySet());
+            sorted.sort((left, right) -> {
+                long leftTotal = categoryTrendTotal(left.getValue());
+                long rightTotal = categoryTrendTotal(right.getValue());
+                int amountOrder = Long.compare(Math.abs(rightTotal), Math.abs(leftTotal));
+                return amountOrder != 0 ? amountOrder : left.getKey().compareTo(right.getKey());
+            });
+            for (Map.Entry<String, Map<String, Long>> entry : sorted) {
+                long activity = 0;
+                for (long amount : entry.getValue().values()) activity += Math.abs(amount);
+                if (activity == 0) continue;
+                result.put(new JSONObject()
+                        .put("kind", kind)
+                        .put("category", entry.getKey())
+                        .put("total", categoryTrendTotal(entry.getValue()) / 100.0)
+                        .put("points", categoryTrendPoints(entry.getValue(), unit, from, toExclusive)));
+            }
+        }
+        return result;
+    }
+
+    private static long categoryTrendTotal(Map<String, Long> daily) {
+        long total = 0;
+        for (long amount : daily.values()) total += amount;
+        return total;
+    }
+
+    private JSONArray categoryTrendPoints(
+            Map<String, Long> daily,
+            String unit,
+            String from,
+            String toExclusive) throws JSONException {
+        JSONArray points = new JSONArray();
+        LocalDate start = reportDay(from);
+        LocalDate end = reportDay(toExclusive).minusDays(1);
+        if (unit.equals("day")) {
+            for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+                points.put(categoryTrendPoint(daily, day.toString(), day));
+            }
+            return points;
+        }
+        if (unit.equals("month")) {
+            YearMonth month = YearMonth.from(start);
+            YearMonth endMonth = YearMonth.from(end);
+            while (!month.isAfter(endMonth)) {
+                points.put(categoryTrendPoint(daily, month.toString(), month.atEndOfMonth()));
+                month = month.plusMonths(1);
+            }
+            return points;
+        }
+        for (int year = start.getYear(); year <= end.getYear(); year++) {
+            points.put(categoryTrendPoint(daily, String.valueOf(year), LocalDate.of(year, 12, 31)));
+        }
+        return points;
+    }
+
+    private JSONObject categoryTrendPoint(Map<String, Long> daily, String key, LocalDate closingDay)
+            throws JSONException {
+        long amount = 0;
+        for (Map.Entry<String, Long> entry : daily.entrySet()) {
+            String day = entry.getKey();
+            if (day.startsWith(key)) amount += entry.getValue();
+        }
+        return new JSONObject()
+                .put("key", key)
+                .put("date", closingDay.toString())
+                .put("amount", amount / 100.0);
+    }
+
+    private String assetTrendUnit(String from, String toExclusive) {
+        long days = ChronoUnit.DAYS.between(reportDay(from), reportDay(toExclusive));
+        return days <= 31 ? "day" : days <= 366 ? "month" : "year";
+    }
+
+    private JSONArray assetTrend(SQLiteDatabase db, String from, String toExclusive) throws JSONException {
+        JSONArray points = new JSONArray();
+        LocalDate start = reportDay(from);
+        LocalDate requestedEnd = reportDay(toExclusive).minusDays(1);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
+        LocalDate visibleEnd = requestedEnd.isBefore(today) ? requestedEnd : today;
+        if (visibleEnd.isBefore(start)) return points;
+
+        String unit = assetTrendUnit(from, toExclusive);
+        if (unit.equals("day")) {
+            for (LocalDate day = start; !day.isAfter(visibleEnd); day = day.plusDays(1)) {
+                addAssetPoint(db, points, day.toString(), day);
+            }
+            return points;
+        }
+
+        if (unit.equals("month")) {
+            YearMonth month = YearMonth.from(start);
+            YearMonth endMonth = YearMonth.from(visibleEnd);
+            while (!month.isAfter(endMonth)) {
+                LocalDate bucketEnd = month.atEndOfMonth();
+                if (bucketEnd.isAfter(visibleEnd)) bucketEnd = visibleEnd;
+                addAssetPoint(db, points, month.toString(), bucketEnd);
+                month = month.plusMonths(1);
+            }
+            return points;
+        }
+
+        LocalDate yearStart = LocalDate.of(start.getYear(), 1, 1);
+        LocalDate lastYearStart = LocalDate.of(visibleEnd.getYear(), 1, 1);
+        while (!yearStart.isAfter(lastYearStart)) {
+            LocalDate bucketEnd = LocalDate.of(yearStart.getYear(), 12, 31);
+            if (bucketEnd.isAfter(visibleEnd)) bucketEnd = visibleEnd;
+            addAssetPoint(db, points, String.valueOf(yearStart.getYear()), bucketEnd);
+            yearStart = yearStart.plusYears(1);
+        }
+        return points;
+    }
+
+    private void addAssetPoint(SQLiteDatabase db, JSONArray points, String key, LocalDate closingDay)
+            throws JSONException {
+        points.put(new JSONObject()
+                .put("key", key)
+                .put("date", closingDay.toString())
+                .put("balance", balanceAt(db, closingDay.plusDays(1).toString()) / 100.0));
+    }
+
+    private LocalDate reportDay(String value) {
+        String day = value.length() >= 10 ? value.substring(0, 10) : value;
+        return LocalDate.parse(day);
+    }
+
     private long balanceAt(SQLiteDatabase db, String toExclusive) {
+        if (reportUsesCurrentBalance(toExclusive)) return currentBalance(db);
         // Start from the derived opening baseline and apply exactly the entries before the report
         // boundary. This is the same ledger equation used for the current balance, so backfilled
         // transactions and multi-account transfers cannot make the two views disagree.

@@ -104,7 +104,17 @@
         '部分报销': 'Partly reimbursed', '已报销': 'Reimbursed', '待报销': 'Awaiting reimbursement',
         '报销进度': 'Reimbursement progress', '不计收支': 'Excluded',
         '本月': 'This month', '共': 'of', '期': 'periods', '首期': 'First',
-        '每期约': 'About', '末期': 'Final'
+        '每期约': 'About', '末期': 'Final',
+        '资产趋势': 'Asset trend', '平均值': 'Average',
+        '请先为全部账户设置余额': 'Set a balance for every account first',
+        '此范围暂无已发生的资产数据': 'No completed asset history in this range',
+        '点击资产趋势图查看余额': 'Tap the asset trend to view a balance',
+        '资产趋势图，点击或使用方向键查看余额': 'Asset trend. Tap or use the arrow keys to view a balance',
+        '单类趋势': 'Category trend', '消费趋势': 'Spending trend', '收入趋势': 'Income trend',
+        '类别': 'Category', '点击趋势图查看金额': 'Tap the trend to view an amount',
+        '单类趋势图，点击或使用方向键查看金额': 'Category trend. Tap or use the arrow keys to view an amount',
+        '这个范围内还没有可查看的消费或收入': 'No spending or income is available in this range',
+        '这个范围内没有该类别的数据': 'No data for this category in this range'
     };
 
     const labels = {
@@ -122,7 +132,7 @@
         '无法读取账单，请确认是微信导出的 .xlsx 文件。': 'Choose a WeChat bill in .xlsx format.',
         '无法读取这张小票图片。': 'Could not open the receipt image.', '修正内容无效': 'Check the corrected fields',
         '无法批量修改交易': 'Could not update the selected transactions', '请检查金额、日期和账户': 'Check amount, date and account',
-        '账户余额（截至结束日）': 'Account balance (as of period end)',
+        '账户余额（截至结束日）': 'Account balance (as of period end)', '当前账户余额': 'Current account balance',
         '点小分类查看金额与流水': 'Tap a subcategory for its amount and transactions',
         '未细分到小类': 'Directly assigned to main category',
         '请输入分类名称': 'Enter a category name', '分类名称已存在': 'That category already exists',
@@ -255,9 +265,12 @@
     let txQuery = '', choosing = false, visibleTransactions = 100, pendingBulk = null, bulkSubmitting = false, bulkField = '', bulkActiveField = '', searchComposing = false;
     let transactionFrom = '', transactionTo = '';
     let customReportRange = null;
+    let reportReturnScrollY = 0, restoreReportScroll = false;
     let splitDraft = [], splitExpanded = false;
     let displayModeTimer = null, appliedSystemBarMode = '', appearanceTab = 'theme';
     let trendContext = null, trendSelectedDate = '';
+    const richTrendContexts = new Map(), richTrendSelections = new Map();
+    let seriesKind = '', seriesCategory = '';
     const el = id => document.getElementById(id);
     const currentLanguage = () => state.prefs.language === 'en';
     const pick = (zh, en) => currentLanguage() ? en : zh;
@@ -728,7 +741,9 @@
         el('expenseAmount').textContent = money(expense);
         el('netAmount').textContent = money(income - expense);
         const balances = state.accounts.filter(a => a.balance != null);
-        el('balanceSummary').textContent = balances.length ? pick('余额 ', 'Balance ') + money(balances.reduce((sum, a) => sum + a.balance, 0)) : trText('余额未设置');
+        el('balanceSummary').textContent = balances.length && balances.length === state.accounts.length
+            ? pick('余额 ', 'Balance ') + money(balances.reduce((sum, a) => sum + a.balance, 0))
+            : trText('余额未设置');
         const budget = state.totalBudget;
         const ratio = budget ? Math.max(0, expense / budget * 100) : 0;
         el('budgetCaption').textContent = budget ? Math.round(ratio) + '% · ' + money(expense) + ' / ' + money(budget) : trText('未设置预算');
@@ -1648,12 +1663,18 @@
         if (page !== 'reports') {
             period = 'month';
             periodOffset = 0;
+            reportReturnScrollY = 0;
+        } else {
+            reportReturnScrollY = window.scrollY || 0;
         }
         reportDrillCategory = name;
+        seriesKind = 'expense';
+        seriesCategory = name;
         navigate('reports');
     };
     window.exitCategoryDrill = function () {
         reportDrillCategory = '';
+        restoreReportScroll = true;
         loadReport();
     };
     function trendDetailHtml(key) {
@@ -1811,17 +1832,274 @@
             '<path stroke="' + (getComputedStyle(document.body).getPropertyValue('--line').trim() || '#c4cec6') + '" d="M0 ' + zero + 'h320"/>' + bars + '</svg>' +
             '<div class="chart-labels"><span>' + esc(firstLabel) + '</span><span>' + esc(lastLabel) + '</span></div>';
     }
+    function richPointLabel(context, point) {
+        if (!point) return '';
+        if (context.unit === 'month') {
+            return new Date(point.key + '-01T12:00:00').toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long'});
+        }
+        if (context.unit === 'year') return pick(point.key + '年', point.key);
+        return new Date(point.date + 'T12:00:00').toLocaleDateString(pick('zh-CN', 'en-US'), {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'});
+    }
+    function richPointDetail(context, point) {
+        return richPointLabel(context, point) + ' · ' + trText(context.valueLabel) + ' ' + money(point.value);
+    }
+    function selectRichPoint(name, key) {
+        const context = richTrendContexts.get(name);
+        if (!context) return;
+        const point = context.pointMap.get(key);
+        if (!point) return;
+        richTrendSelections.set(name, key);
+        const svg = document.querySelector('#' + name + 'TrendChart svg.chart');
+        const focus = el(name + 'TrendFocus');
+        if (svg && focus) {
+            focus.setAttribute('x', point.x);
+            focus.setAttribute('width', '.8');
+            focus.style.opacity = '1';
+            svg.querySelectorAll('.asset-point').forEach(dot => {
+                dot.classList.toggle('selected', dot.dataset.assetKey === key);
+            });
+            svg.setAttribute('aria-label', richPointDetail(context, point));
+        }
+        const detail = el(name + 'TrendDetail');
+        if (detail) {
+            detail.className = 'asset-selection';
+            detail.innerHTML = '<b>' + esc(richPointLabel(context, point)) + '</b><span>' + money(point.value) +
+                '</span><span class="asset-chevron">›</span>';
+        }
+    }
+    window.selectRichAt = function (name, event, svg) {
+        const context = richTrendContexts.get(name);
+        if (!context) return;
+        const box = svg.getBoundingClientRect();
+        if (!box.width) return;
+        const x = Math.max(0, Math.min(320, (event.clientX - box.left) / box.width * 320));
+        const nearest = context.points.reduce((best, point) =>
+            Math.abs(point.x - x) < Math.abs(best.x - x) ? point : best
+        );
+        selectRichPoint(name, nearest.key);
+        svg.focus({preventScroll: true});
+    };
+    window.handleRichTrendKey = function (name, event, svg) {
+        const context = richTrendContexts.get(name);
+        if (!context) return;
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        const selected = context.pointMap.get(richTrendSelections.get(name));
+        const current = selected ? selected.index : -1;
+        if (event.key === 'Enter' || event.key === ' ') {
+            if (current < 0) selectRichPoint(name, context.points[0].key);
+            return;
+        }
+        let next = current;
+        if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = context.points.length - 1;
+        else if (event.key === 'ArrowRight') next = current < 0 ? 0 : current + 1;
+        else if (event.key === 'ArrowLeft') next = current < 0 ? context.points.length - 1 : current - 1;
+        next = Math.max(0, Math.min(context.points.length - 1, next));
+        selectRichPoint(name, context.points[next].key);
+        svg.focus({preventScroll: true});
+    };
+    function assetAxisCompact(value) {
+        const absolute = Math.abs(value);
+        if (absolute >= 1000000) return (value / 1000000).toFixed(absolute >= 10000000 ? 0 : 1).replace(/\.0$/, '') + 'M';
+        if (absolute >= 1000) return (value / 1000).toFixed(absolute >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+        if (absolute >= 10 || Number.isInteger(value)) return String(Math.round(value));
+        return value.toFixed(1).replace(/\.0$/, '');
+    }
+    function assetAxisLabel(point, unit) {
+        if (unit === 'year') return point.key;
+        if (unit === 'month') {
+            return currentLanguage()
+                ? new Date(point.key + '-01T12:00:00').toLocaleDateString('en-US', {year: '2-digit', month: 'short'})
+                : point.key.slice(5) + '月';
+        }
+        return point.date.slice(5);
+    }
+    function assetSmoothPath(coords, baseline, closed) {
+        if (!coords.length) return '';
+        let path = 'M' + coords[0].x.toFixed(1) + ' ' + coords[0].y.toFixed(1);
+        for (let index = 1; index < coords.length; index++) {
+            const previous = coords[index - 1], point = coords[index];
+            const middle = (previous.x + point.x) / 2;
+            path += ' C' + middle.toFixed(1) + ' ' + previous.y.toFixed(1) + ' ' +
+                middle.toFixed(1) + ' ' + point.y.toFixed(1) + ' ' +
+                point.x.toFixed(1) + ' ' + point.y.toFixed(1);
+        }
+        if (closed && coords.length > 1) {
+            path += ' L' + coords[coords.length - 1].x.toFixed(1) + ' ' + baseline +
+                ' L' + coords[0].x.toFixed(1) + ' ' + baseline + ' Z';
+        }
+        return path;
+    }
+    function assetTrend(data) {
+        const points = Array.isArray(data.assetTrend) ? data.assetTrend : [];
+        if (data.balanceComplete === false) {
+            richTrendContexts.delete('asset');
+            richTrendSelections.delete('asset');
+            return '<div class="empty">' + esc(trText('请先为全部账户设置余额')) + '</div>';
+        }
+        if (!points.length) {
+            richTrendContexts.delete('asset');
+            richTrendSelections.delete('asset');
+            return '<div class="empty">' + esc(trText('此范围暂无已发生的资产数据')) + '</div>';
+        }
+        return renderRichTrend('asset', {
+            unit: data.assetTrendUnit || 'day',
+            points: points.map(point => ({key: String(point.key), date: point.date, value: Number(point.balance || 0)})),
+            title: '资产趋势', valueLabel: '账户余额', color: 'var(--chart-expense)',
+            idle: '点击资产趋势图查看余额', ariaLabel: '资产趋势图，点击或使用方向键查看余额'
+        });
+    }
+    function seriesControls(kind, categories, hasExpense, hasIncome) {
+        const options = categories.map(item => '<option value="' + esc(item.category) + '"' +
+            (item.category === seriesCategory ? ' selected' : '') + '>' + esc(categoryDisplayName(item.category)) + '</option>').join('');
+        return '<div class="series-controls"><div class="series-kind-tabs" role="tablist" aria-label="' + esc(trText('单类趋势')) + '">' +
+            '<button type="button" class="' + (kind === 'expense' ? 'active' : '') + '" onclick="setSeriesKind(\'expense\')"' +
+            (hasExpense ? '' : ' disabled') + '>' + esc(trText('支出')) + '</button>' +
+            '<button type="button" class="' + (kind === 'income' ? 'active' : '') + '" onclick="setSeriesKind(\'income\')"' +
+            (hasIncome ? '' : ' disabled') + '>' + esc(trText('收入')) + '</button></div>' +
+            '<label class="series-category-select"><span>' + esc(trText('类别')) + '</span>' +
+            '<select id="seriesCategorySelect" aria-label="' + esc(trText('类别')) + '" onchange="setSeriesCategory(this.value)">' +
+            options + '</select></label></div>';
+    }
+    function categorySeriesTrend(data) {
+        const trends = Array.isArray(data.categoryTrends) ? data.categoryTrends : [];
+        const back = reportDrillCategory
+            ? '<button class="text-btn" onclick="exitCategoryDrill()"><span class="arrow">‹</span> ' + pick('返回全部分类', 'All categories') + '</button>'
+            : '';
+        if (!trends.length) {
+            richTrendContexts.delete('category');
+            richTrendSelections.delete('category');
+            return back + '<div class="empty">' + esc(trText('这个范围内还没有可查看的消费或收入')) + '</div>';
+        }
+        const hasExpense = trends.some(item => item.kind === 'expense');
+        const hasIncome = trends.some(item => item.kind === 'income');
+        if (seriesKind !== 'expense' && seriesKind !== 'income' || seriesKind === 'expense' && !hasExpense || seriesKind === 'income' && !hasIncome) {
+            seriesKind = hasExpense ? 'expense' : 'income';
+            seriesCategory = '';
+        }
+        const categories = trends.filter(item => item.kind === seriesKind);
+        const preferred = seriesKind === 'expense' && reportDrillCategory ? reportDrillCategory : '';
+        if (!categories.some(item => item.category === seriesCategory)) {
+            seriesCategory = categories.some(item => item.category === preferred) ? preferred : categories[0].category;
+        }
+        const selected = categories.find(item => item.category === seriesCategory) || categories[0];
+        const isExpense = seriesKind === 'expense';
+        return back + renderRichTrend('category', {
+            unit: data.assetTrendUnit || 'day',
+            points: (selected.points || []).map(point => ({
+                key: String(point.key), date: point.date, value: Number(point.amount || 0)
+            })),
+            title: isExpense ? '消费趋势' : '收入趋势',
+            valueLabel: isExpense ? '净支出' : '收入',
+            color: isExpense ? 'var(--chart-expense)' : 'var(--chart-income)',
+            idle: '点击趋势图查看金额',
+            ariaLabel: '单类趋势图，点击或使用方向键查看金额',
+            controls: seriesControls(seriesKind, categories, hasExpense, hasIncome)
+        });
+    }
+    window.setSeriesKind = function (kind) {
+        if (kind === seriesKind) return;
+        seriesKind = kind;
+        seriesCategory = '';
+        reportDrillCategory = '';
+        loadReport();
+    };
+    window.setSeriesCategory = function (category) {
+        const previous = seriesCategory;
+        seriesCategory = category;
+        const leftDetail = !!reportDrillCategory && (seriesKind !== 'expense' || previous !== category);
+        if (leftDetail) reportDrillCategory = '';
+        if (previous !== category || leftDetail) loadReport();
+    };
+    function renderRichTrend(name, config) {
+        const values = config.points.map(point => Number(point.value || 0));
+        const lowest = Math.min(...values), highest = Math.max(...values);
+        const distance = highest - lowest;
+        const rawStep = Math.max(distance / 4, Math.abs(highest) * .025, .01);
+        const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const normalized = rawStep / magnitude;
+        const stepSize = (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10) * magnitude;
+        let scaleLow = Math.floor((lowest - stepSize * .25) / stepSize) * stepSize;
+        let scaleHigh = Math.ceil((highest + stepSize * .25) / stepSize) * stepSize;
+        if (scaleHigh <= scaleLow) scaleHigh = scaleLow + stepSize * 2;
+        const plotLeft = 6, plotRight = 314, plotTop = 12, plotBottom = 132, baseline = 138;
+        const step = config.points.length === 1 ? 304 : (plotRight - plotLeft) / (config.points.length - 1);
+        const coords = config.points.map((point, index) => ({
+            key: point.key, date: point.date, value: values[index], index: index,
+            x: config.points.length === 1 ? 160 : plotLeft + index * step,
+            y: plotTop + (scaleHigh - values[index]) / (scaleHigh - scaleLow || 1) * (plotBottom - plotTop)
+        }));
+        const pointMap = new Map(coords.map(point => [point.key, point]));
+        richTrendContexts.set(name, {
+            unit: config.unit, points: coords, pointMap: pointMap, step: step, valueLabel: config.valueLabel
+        });
+        if (richTrendSelections.has(name) && !pointMap.has(richTrendSelections.get(name))) richTrendSelections.delete(name);
+
+        const path = assetSmoothPath(coords, baseline, false);
+        const area = assetSmoothPath(coords, baseline, true);
+        const tickValues = [];
+        const tickCount = Math.max(2, Math.round((scaleHigh - scaleLow) / stepSize));
+        for (let index = 0; index <= tickCount; index++) tickValues.push(scaleLow + index * stepSize);
+        const horizontalGrid = tickValues.map(value => {
+            const y = plotTop + (scaleHigh - value) / (scaleHigh - scaleLow) * (plotBottom - plotTop);
+            return '<line class="asset-grid" x1="0" x2="320" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>';
+        }).join('');
+        const gridIndexes = coords.length <= 5 ? coords.map(point => point.index) :
+            [...new Set([0, Math.floor((coords.length - 1) / 4), Math.floor((coords.length - 1) / 2),
+                Math.floor((coords.length - 1) * 3 / 4), coords.length - 1])];
+        const verticalGrid = gridIndexes.map(index => {
+            const x = coords[index].x.toFixed(1);
+            return '<line class="asset-grid" x1="' + x + '" x2="' + x + '" y1="4" y2="' + baseline + '"/>';
+        }).join('');
+        const dots = coords.map(point => '<circle class="asset-point' + (coords.length === 1 ? ' selected' : '') +
+            '" data-asset-key="' + esc(point.key) + '" cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="3.3"/>').join('');
+        const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+        const labelIndexes = coords.length === 1 ? [0] : coords.length === 2 ? [0, 1] :
+            [0, Math.floor((coords.length - 1) / 2), coords.length - 1];
+        const xLabels = [...new Set(labelIndexes)].map(index =>
+            '<span>' + esc(assetAxisLabel(coords[index], config.unit)) + '</span>').join('');
+        const yLabels = [...tickValues].reverse().map(value =>
+            '<span>' + esc(assetAxisCompact(value)) + '</span>').join('');
+        const titleIcon = '<span class="asset-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15.5 9.2 10l3.1 3.3L19 6"/><path d="M15.8 6H19v3.2"/></svg></span>';
+        const chartIcon = '<span class="asset-chart-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V7M4 17h16"/><path d="m7 14 3.5-3 3 2 4.5-5"/></svg></span>';
+        const gradient = name + 'AreaGradient';
+        return '<div class="rich-trend" style="--rich-color:' + config.color + '"><div class="asset-header"><div class="asset-heading">' + titleIcon +
+            '<div class="asset-title-copy"><b>' + esc(trText(config.title)) + '</b><span>' + esc(trText('平均值')) + ' ' +
+            money(average) + '</span></div></div>' + chartIcon + '</div>' + (config.controls || '') +
+            '<div class="asset-selection idle" id="' + name + 'TrendDetail">' + esc(trText(config.idle)) + '</div>' +
+            '<div class="asset-plot"><div class="asset-y-axis">' + yLabels + '</div>' +
+            '<svg class="chart" viewBox="0 0 320 145" preserveAspectRatio="none" tabindex="0" role="group" aria-label="' +
+            esc(trText(config.ariaLabel)) + '" onclick="selectRichAt(\'' + name + '\',event,this)" onkeydown="handleRichTrendKey(\'' + name + '\',event,this)">' +
+            '<defs><linearGradient id="' + gradient + '" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" class="asset-gradient-top"/><stop offset="1" class="asset-gradient-bottom"/></linearGradient></defs>' +
+            horizontalGrid + verticalGrid +
+            '<rect id="' + name + 'TrendFocus" class="chart-focus" x="0" y="4" width="0" height="134" rx="0"/>' +
+            (coords.length > 1 ? '<path class="asset-area" d="' + area + '"/>' : '') +
+            '<path class="asset-line" d="' + path + '"/>' + dots + '</svg>' +
+            '</div><div class="asset-x-labels">' + xLabels + '</div></div>';
+    }
     function renderReport(data) {
         const rows = data.transactions || [];
         const detail = !!reportDrillCategory;
         const name = categoryDisplayName(reportDrillCategory);
         const metrics = detail ? [[name + pick(' · 净支出', ' · Net spending'), money(data.expense)], [pick('交易笔数', 'Transactions'), rows.length]] : [
             [trText('收入'), money(data.income)], [trText('支出'), money(data.expense)], [trText('结余'), money(data.income - data.expense)],
-            [trText('账户余额（截至结束日）'), state.accounts.some(a => a.balance != null) ? money(data.balance) : pick('未设置', 'Not set')]
+            [trText(data.balanceCurrent === true ? '当前账户余额' : '账户余额（截至结束日）'), data.balanceComplete === true ? money(data.balance) : pick('未设置', 'Not set')]
         ];
         el('reportMetrics').innerHTML = metrics.map(([label, value]) => '<div class="metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>').join('');
-        el('trendChart').innerHTML = (detail ? '<button class="text-btn" onclick="exitCategoryDrill()"><span class="arrow">‹</span> ' + pick('返回全部分类', 'All categories') + '</button>' : '') + trend(data);
-        if (trendContext && trendSelectedDate) window.selectTrendDay(trendSelectedDate);
+        el('assetTrendCard').hidden = detail;
+        el('flowTrendCard').hidden = detail;
+        el('categoryTrendCard').hidden = false;
+        el('assetTrendChart').innerHTML = assetTrend(data);
+        el('categoryTrendChart').innerHTML = categorySeriesTrend(data);
+        for (const name of ['asset', 'category']) {
+            const selection = richTrendSelections.get(name);
+            if (richTrendContexts.has(name) && selection) selectRichPoint(name, selection);
+        }
+        el('trendChart').innerHTML = trend(data);
+        if (!detail && trendContext && trendSelectedDate) window.selectTrendDay(trendSelectedDate);
         el('reportCategories').parentElement.hidden = detail;
         const categoryGroups = reportCategoryGroups(data.categories);
         el('categoryShareHint').textContent = trText(detail ? '按小类展开' : '按大类汇总');
@@ -1831,6 +2109,10 @@
         el('categoryTransactionCard').style.display = detail ? 'block' : 'none';
         el('categoryTransactionTitle').textContent = pick('分类交易 · ', 'Transactions · ') + name;
         el('categoryTransactions').innerHTML = rows.map(row => txCard(row, false)).join('') || '<div class="empty">' + trText('没有交易记录') + '</div>';
+        if (restoreReportScroll) {
+            restoreReportScroll = false;
+            requestAnimationFrame(() => window.scrollTo(0, reportReturnScrollY));
+        }
     }
 
     function checkBudgetAlerts() {
