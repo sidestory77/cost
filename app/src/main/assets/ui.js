@@ -86,6 +86,7 @@
         '保留账户流水，但不计入报表、趋势、分类消费和预算': 'Keep the account transaction without counting it in reports, trends, categories or budgets',
         '分期消费': 'Installment purchase', '分为多期': 'Split into installments',
         '首期日期': 'First payment date', '期数': 'Number of periods',
+        '分期总额': 'Purchase total', '本期金额': 'This payment', '分几期': 'Number of payments',
         '每期金额按总额平均分摊，末期会自动补齐分币差额。': 'Payments are split evenly; the final period absorbs any cent difference.',
         '登记这笔消费的退款': 'Refund this purchase', '登记这笔消费的报销': 'Record reimbursement for this purchase',
         '关联原消费': 'Original purchase', '退款或报销会沿用原消费的分类': 'Refunds and reimbursements inherit the original category',
@@ -1020,7 +1021,8 @@
         show('<div class="sheet-head"><h2>' + heading + '</h2><button class="close" onclick="closeModal()">×</button></div>' + entryNotice +
             '<input type="hidden" id="editingTransactionId" value="' + Number(item.id || 0) + '"><input type="hidden" id="editingPlan" value="' + esc(item.installmentPlan || '') + '">' +
             '<div class="quick-amount">' +
-            '<input class="amount-input" id="amount" type="number" step=".01" inputmode="decimal" placeholder="0.00" value="' + (item.amount || '') + '" oninput="updateSplitSummary();updateInstallmentPreview()">' +
+            '<div class="quick-amount-field"><label class="quick-amount-label" id="amountLabel" for="amount">' + trText(editingPlan ? '本期金额' : '金额') + '</label>' +
+            '<input class="amount-input" id="amount" type="number" step=".01" inputmode="decimal" placeholder="0.00" value="' + (item.amount || '') + '" oninput="updateSplitSummary();updateInstallmentPreview()"></div>' +
             '<button class="save-btn" id="saveEntryButton" onclick="saveEntry(' + Number(item.id || 0) + ')">' + (currentLanguage() ? 'Save' : '保存') + '</button>' +
             '</div>' +
             '<div class="field"><label>' + (currentLanguage() ? 'Transaction type' : '交易类型') + '</label><select id="kind" onchange="updateEntryKindFields()" ' + (editingPlan ? 'disabled' : '') + '>' + types.map(function (type) { return '<option value="' + type + '" ' + (kind === type ? 'selected' : '') + '>' + trText(type) + '</option>'; }).join('') + '</select></div>' +
@@ -1030,7 +1032,7 @@
             '<div class="field" id="refundOriginalField" style="display:none"><label>' + (currentLanguage() ? 'Original expense' : '关联原消费') + '</label><select id="refundOriginal" onchange="selectRefundOriginal()"><option value="">' + trText('请选择原消费') + '</option>' + recoveryOriginalOptions(item, kind) + '</select>' +
             '<p class="settings-note" style="margin:6px 0 0">' + trText('退款或报销会沿用原消费的分类') + '</p></div>' +
             '<div class="field" id="flowDirectionField" style="display:none"><label>' + (currentLanguage() ? 'Direction' : '资金方向') + '</label><select id="flowDirection"><option value="中性">' + pick('中性', 'Neutral') + '</option><option value="支出">' + (currentLanguage() ? 'Outflow' : '支出') + '</option><option value="收入">' + (currentLanguage() ? 'Inflow' : '收入') + '</option></select></div>' +
-            (!editingPlan ? '<div class="installment-box" id="installmentSection" hidden><label class="option-toggle"><input id="installmentEnabled" type="checkbox" onchange="updateInstallmentPreview()"><span><b>' + trText('分期消费') + '</b><small>' + trText('每期金额按总额平均分摊，末期会自动补齐分币差额。') + '</small></span></label><div id="installmentFields" hidden><div class="installment-row"><label>' + trText('期数') + '<input id="installmentCount" type="number" min="2" max="60" step="1" value="6" inputmode="numeric" oninput="updateInstallmentPreview()"></label></div><p class="installment-preview" id="installmentPreview"></p></div></div>' : '') +
+            (!editingPlan ? '<div class="installment-box" id="installmentSection" hidden><label class="option-toggle"><input id="installmentEnabled" type="checkbox" onchange="updateInstallmentPreview()"><span><b>' + trText('分期消费') + '</b><small>' + trText('每期金额按总额平均分摊，末期会自动补齐分币差额。') + '</small></span></label><div id="installmentFields" hidden><div class="installment-row"><label for="installmentCount">' + trText('分几期') + '<input id="installmentCount" type="number" min="2" max="60" step="1" value="6" inputmode="numeric" oninput="updateInstallmentPreview()"></label></div><p class="installment-preview" id="installmentPreview"></p></div></div>' : '') +
             '<div class="entry-options"><label class="option-toggle" id="reimbursableField"><input id="reimbursable" type="checkbox" ' + (item.reimbursable ? 'checked' : '') + '><span><b>' + trText('可报销') + '</b><small>' + trText('标记为可报销消费，收到报销后可一键冲减') + '</small></span></label>' +
             '<label class="option-toggle" id="excludeStatsField"><input id="excludeStats" type="checkbox" ' + (item.excludeStats ? 'checked' : '') + '><span><b>' + trText('不计入收支预算') + '</b><small>' + trText('保留账户流水，但不计入报表、趋势、分类消费和预算') + '</small></span></label></div>' +
             '<div class="field"><label>' + pick('时间', 'Date and time') + '</label><input id="date" type="datetime-local" step="1" value="' + esc(entryTime(item.date)) + '"></div>' +
@@ -1083,6 +1085,7 @@
         const section = el('installmentSection');
         if (!section) return;
         const enabled = el('installmentEnabled').checked && el('kind').value === '支出';
+        if (el('amountLabel')) el('amountLabel').textContent = trText(enabled ? '分期总额' : '金额');
         if (enabled && splitExpanded) {
             el('installmentEnabled').checked = false;
             toast(trText('分期消费不能同时拆分明细'), true);
@@ -1103,9 +1106,10 @@
         }
         const base = Math.floor(total / count);
         const last = base + total % count;
-        const text = total % count === 0
-            ? trText('每期约') + ' ' + money(base / 100) + ' · ' + trText('共') + ' ' + count + ' ' + trText('期')
-            : trText('每期约') + ' ' + money(base / 100) + ' · ' + trText('末期') + ' ' + money(last / 100) + ' · ' + trText('共') + ' ' + count + ' ' + trText('期');
+        const text = trText('分期总额') + ' ' + money(total / 100) + ' ÷ ' + count + ' ' + trText('期') + ' · ' +
+            (total % count === 0
+                ? trText('每期约') + ' ' + money(base / 100)
+                : trText('每期约') + ' ' + money(base / 100) + ' · ' + trText('末期') + ' ' + money(last / 100));
         el('installmentPreview').textContent = text;
     };
 
