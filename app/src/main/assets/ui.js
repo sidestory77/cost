@@ -42,6 +42,13 @@
         '确认恢复': 'Confirm reset', '确认清空': 'Confirm clear', '没有导入错误': 'No import errors', '没有交易记录': 'No transactions yet',
         '未设置预算': 'No budget set', '余额未设置': 'Balance not set',
         '所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。': 'Your data stays on this device. You can add accounts, budgets, or import a bill later.',
+        '预算执行': 'Budget performance', '管理预算': 'Manage budgets', '总预算': 'Total budget',
+        '按所选日期折算': 'Prorated by selected dates', '该月预算': 'Monthly budget',
+        '自然月预算合计': 'Natural-month budgets combined', '所选月份未设置总预算': 'No total budget is set for this month',
+        '已超出': 'Over budget', '当前范围未设置预算': 'No budget is set for this range',
+        '可在“设置 → 月度预算 / 分类预算”中设置。': 'Set monthly and category budgets in Settings.',
+        '该分类未设置预算': 'No budget is set for this category',
+        '可在“设置 → 分类预算”中填写。': 'Set it in Settings → Category budgets.',
         '欢迎使用拾账': 'Welcome to Pocket Ledger', '开始使用': 'Get started',
         '个性化界面': 'Personalize the interface', '更换背景图片': 'Change background',
         '导入一张背景图片，再拖动滑块调整卡片透明度，预览会同步变化。': 'Choose a background, then adjust card opacity. The preview updates as you move the slider.',
@@ -2120,6 +2127,7 @@
             [trText(data.balanceCurrent === true ? '当前账户余额' : '账户余额（截至结束日）'), data.balanceComplete === true ? money(data.balance) : pick('未设置', 'Not set')]
         ];
         el('reportMetrics').innerHTML = metrics.map(([label, value]) => '<div class="metric"><span>' + esc(label) + '</span><b>' + value + '</b></div>').join('');
+        renderReportBudget(data, detail);
         el('assetTrendCard').hidden = detail;
         el('flowTrendCard').hidden = detail;
         el('categoryTrendCard').hidden = false;
@@ -2144,6 +2152,115 @@
             restoreReportScroll = false;
             requestAnimationFrame(() => window.scrollTo(0, reportReturnScrollY));
         }
+    }
+
+    function calendarDayNumber(value) {
+        const parts = String(value).split('-').map(Number);
+        return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+    }
+
+    function reportBudgetMonths(start, end) {
+        const startParts = start.split('-').map(Number);
+        const endParts = end.split('-').map(Number);
+        const endExclusive = shiftDay(end, 1);
+        const months = [];
+        let year = startParts[0];
+        let month = startParts[1];
+        while (year < endParts[0] || (year === endParts[0] && month <= endParts[1])) {
+            const monthText = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0');
+            const monthStart = monthText + '-01';
+            const nextYear = month === 12 ? year + 1 : year;
+            const nextMonth = month === 12 ? 1 : month + 1;
+            const monthEndExclusive = String(nextYear).padStart(4, '0') + '-' + String(nextMonth).padStart(2, '0') + '-01';
+            const coveredStart = start > monthStart ? start : monthStart;
+            const coveredEnd = endExclusive < monthEndExclusive ? endExclusive : monthEndExclusive;
+            const days = Math.max(0, calendarDayNumber(coveredEnd) - calendarDayNumber(coveredStart));
+            const daysInMonth = calendarDayNumber(monthEndExclusive) - calendarDayNumber(monthStart);
+            if (days > 0) months.push({month: monthText, days: days, daysInMonth: daysInMonth});
+            year = nextYear;
+            month = nextMonth;
+        }
+        return months;
+    }
+
+    function proratedBudgetCents(monthlyCents, months) {
+        return months.reduce(function (sum, item) {
+            return sum + Math.round(monthlyCents * item.days / item.daysInMonth);
+        }, 0);
+    }
+
+    function reportBudgetRow(label, spentCents, budgetCents, total) {
+        const ratio = budgetCents > 0 ? spentCents / budgetCents * 100 : 0;
+        const width = Math.max(0, Math.min(100, ratio));
+        const exceeded = spentCents > budgetCents;
+        const remaining = budgetCents - spentCents;
+        const result = exceeded ? trText('已超出') + ' ' + money(Math.abs(remaining) / 100) : trText('剩余') + ' ' + money(Math.max(0, remaining) / 100);
+        return '<div class="report-budget-row' + (total ? ' total' : '') + (exceeded ? ' over' : '') + '">' +
+            '<div class="report-budget-row-head"><b>' + esc(label) + '</b><span class="report-budget-amount">' +
+            money(spentCents / 100) + ' / ' + money(budgetCents / 100) + '</span></div>' +
+            '<div class="report-budget-meter"><i style="width:' + width.toFixed(1) + '%"></i></div>' +
+            '<div class="report-budget-meta"><span>' + Math.max(0, Math.round(ratio)) + '%</span><span>' + result + '</span></div></div>';
+    }
+
+    function renderReportBudget(data, detail) {
+        if (!el('reportBudgetBody')) return;
+        const start = data.from || range()[0];
+        const end = shiftDay(data.to || shiftDay(range()[1], 1), -1);
+        const months = reportBudgetMonths(start, end);
+        const prorated = months.some(item => item.days < item.daysInMonth);
+        el('reportBudgetHint').textContent = trText(prorated ? '按所选日期折算' : months.length === 1 ? '该月预算' : '自然月预算合计');
+
+        const categoryBudgets = (state.categories || []).filter(function (category) {
+            return Number(category.budget || 0) > 0;
+        });
+        if (detail) {
+            const category = categoryBudgets.find(item => item.name === reportDrillCategory);
+            if (!category) {
+                el('reportBudgetBody').innerHTML = '<p class="report-budget-empty"><b>' + trText('该分类未设置预算') + '</b>' +
+                    trText('可在“设置 → 分类预算”中填写。') + '</p>';
+                return;
+            }
+            const monthlyCents = Math.round(Number(category.budget) * 100);
+            const spentCents = Math.round(Number(data.expense || 0) * 100);
+            el('reportBudgetBody').innerHTML = reportBudgetRow(categoryDisplayName(category.name), spentCents,
+                proratedBudgetCents(monthlyCents, months), true);
+            return;
+        }
+
+        const totalBudgets = new Map((state.budgets || []).map(function (item) {
+            return [item.month, Math.max(0, Math.round(Number(item.total || 0) * 100))];
+        }));
+        const missingMonths = months.filter(item => !(totalBudgets.get(item.month) > 0));
+        const totalBudget = missingMonths.length === 0 && months.length > 0
+            ? months.reduce((sum, item) => sum + Math.round(totalBudgets.get(item.month) * item.days / item.daysInMonth), 0)
+            : 0;
+        let body = '';
+        if (totalBudget > 0 && missingMonths.length === 0) {
+            body += reportBudgetRow(trText('总预算'), Math.round(Number(data.expense || 0) * 100), totalBudget, true);
+        } else {
+            const message = missingMonths.length === 1 && months.length === 1
+                ? trText('所选月份未设置总预算')
+                : pick('所选范围有 ' + missingMonths.length + ' 个月未设置总预算，暂不计算总预算使用率。',
+                    missingMonths.length + ' months in this range have no total budget, so total budget usage is hidden.');
+            body += '<p class="report-budget-warning">' + esc(message) + '</p>';
+        }
+
+        const spentByCategory = new Map((data.categories || []).map(function (row) {
+            return [row.name, Math.round(Number(row.amount || 0) * 100)];
+        }));
+        if (categoryBudgets.length > 0) {
+            body += '<div class="report-budget-section-label">' + trText('分类预算') + '</div>' +
+                categoryBudgets.map(function (category) {
+                    const child = categoryRootName(category.name) !== category.name;
+                    const label = (child ? '↳ ' : '') + categoryDisplayName(category.name);
+                    return reportBudgetRow(label, spentByCategory.get(category.name) || 0,
+                        proratedBudgetCents(Math.round(Number(category.budget) * 100), months), false);
+                }).join('');
+        } else if (!(totalBudget > 0)) {
+            body = '<p class="report-budget-empty"><b>' + trText('当前范围未设置预算') + '</b>' +
+                trText('可在“设置 → 月度预算 / 分类预算”中设置。') + '</p>';
+        }
+        el('reportBudgetBody').innerHTML = body;
     }
 
     function checkBudgetAlerts() {

@@ -187,6 +187,27 @@ body:has(#transactions.active) .nav button[data-page="transactions"]{color:var(-
 .metric span{color:var(--muted);font-size:11px}
 .metric b{display:block;font-size:20px;margin-top:5px}
 .chart-card h3{font-size:14px;margin:0 0 12px}
+.report-budget-card{margin-bottom:14px}
+.report-budget-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:11px}
+.report-budget-head h3{margin:0}
+.report-budget-head>div>span{display:block;margin-top:3px;color:var(--muted);font-size:10px;line-height:1.35}
+.report-budget-head .text-btn{flex:none;padding:2px 0 8px 8px}
+.report-budget-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.report-budget-row:last-child{border-bottom:0;padding-bottom:0}
+.report-budget-row.total{margin-bottom:5px;padding:11px 12px;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft)}
+.report-budget-row-head,.report-budget-meta{display:flex;align-items:baseline;justify-content:space-between;gap:9px}
+.report-budget-row-head b{font-size:12px;font-weight:650}
+.report-budget-amount{color:var(--muted);font-size:11px;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.report-budget-meter{height:5px;margin-top:7px;overflow:hidden;border-radius:9px;background:var(--surface-soft)}
+.report-budget-row.total .report-budget-meter{background:color-mix(in srgb,var(--line) 72%,transparent)}
+.report-budget-meter i{display:block;height:100%;border-radius:9px;background:var(--accent)}
+.report-budget-row.over .report-budget-meter i{background:var(--red)}
+.report-budget-meta{margin-top:5px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.report-budget-row.over .report-budget-meta span:last-child{color:var(--red);font-weight:650}
+.report-budget-section-label{margin:10px 0 1px;color:var(--muted);font-size:10px;font-weight:650;letter-spacing:.3px}
+.report-budget-warning,.report-budget-empty{margin:0;padding:10px 11px;border-radius:11px;background:var(--surface-soft);color:var(--muted);font-size:11px;line-height:1.5}
+.report-budget-warning+.report-budget-section-label{margin-top:11px}
+.report-budget-empty b{display:block;margin-bottom:2px;color:var(--ink);font-size:12px}
 .chart{width:100%;height:145px;touch-action:manipulation;cursor:pointer;outline:none}
 .chart:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
 .chart-focus{fill:var(--accent-soft);stroke:color-mix(in srgb,var(--accent) 42%,transparent);stroke-width:1;opacity:0;pointer-events:none}
@@ -533,6 +554,10 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
         <button class="chip arrow-btn" onclick="shiftReport(1)">›</button>
     </div>
     <div class="metric-grid" id="reportMetrics"></div>
+    <div class="chart-card report-budget-card" id="reportBudgetCard">
+        <div class="report-budget-head"><div><h3 data-key="预算执行">预算执行</h3><span id="reportBudgetHint"></span></div><button class="text-btn" data-key="管理预算" onclick="navigate('settings')">管理预算</button></div>
+        <div id="reportBudgetBody"></div>
+    </div>
 <div class="chart-card" id="assetTrendCard"><div id="assetTrendChart"></div></div>
 <div class="chart-card" id="flowTrendCard"><h3 data-key="收支趋势">收支趋势</h3><div id="trendChart"></div></div>
 <div class="chart-card" id="categoryTrendCard"><div id="categoryTrendChart"></div></div>
