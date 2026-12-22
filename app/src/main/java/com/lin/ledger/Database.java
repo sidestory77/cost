@@ -501,6 +501,7 @@ public final class Database extends SQLiteOpenHelper {
             Map<String, Long> leafTotals = new LinkedHashMap<>();
             Map<String, long[]> dailyTotals = new TreeMap<>();
             Map<String, Map<String, Map<String, Long>>> categoryDaily = new LinkedHashMap<>();
+            Map<String, Map<String, Long>> kindTrendDaily = new LinkedHashMap<>();
             JSONArray selectedRows = new JSONArray();
             JSONArray rows = transactions(db, "WHERE t.date>=? AND t.date<?", new String[]{from, to});
             for (int index = 0; index < rows.length(); index++) {
@@ -512,7 +513,7 @@ public final class Database extends SQLiteOpenHelper {
                 long amount = moneyCents(row.optDouble("amount"));
                 if (row.optBoolean("excludeStats")) continue;
                 if (kind.equals("收入") && !row.optString("status").equals("待确认")) {
-                    addCategoryTrend(categoryDaily, "income", row.optString("category"), day, amount, parents);
+                    addCategoryTrend(categoryDaily, kindTrendDaily, "income", row.optString("category"), day, amount, parents);
                     if (selected.isEmpty()) {
                         income += amount;
                         dailyTotals.computeIfAbsent(day, ignored -> new long[2])[1] += amount;
@@ -529,7 +530,7 @@ public final class Database extends SQLiteOpenHelper {
                         if (part == null) continue;
                         String name = displayCategory(part.optString("category"));
                         long partAmount = moneyCents(part.optDouble("amount"));
-                        addCategoryTrend(categoryDaily, "expense", name, day, partAmount, parents);
+                        addCategoryTrend(categoryDaily, kindTrendDaily, "expense", name, day, partAmount, parents);
                         if (!selected.isEmpty() && !categoryMatches(name, selected, parents)) continue;
                         expense += partAmount;
                         leafTotals.merge(name, partAmount, Long::sum);
@@ -539,7 +540,7 @@ public final class Database extends SQLiteOpenHelper {
                 } else if (kind.equals("支出") || ((kind.equals("退款") || kind.equals("报销")) && row.optLong("originalId") > 0)) {
                     String name = displayCategory(row.optString("category"));
                     long signed = kind.equals("支出") ? amount : -amount;
-                    addCategoryTrend(categoryDaily, "expense", name, day, signed, parents);
+                    addCategoryTrend(categoryDaily, kindTrendDaily, "expense", name, day, signed, parents);
                     if (selected.isEmpty() || categoryMatches(name, selected, parents)) {
                         expense += signed;
                         leafTotals.merge(name, signed, Long::sum);
@@ -582,7 +583,7 @@ public final class Database extends SQLiteOpenHelper {
             String trendUnit = assetTrendUnit(from, to);
             result.put("assetTrendUnit", trendUnit);
             result.put("assetTrend", assetTrend(db, from, to));
-            result.put("categoryTrends", categoryTrends(categoryDaily, trendUnit, from, to));
+            result.put("categoryTrends", categoryTrends(categoryDaily, kindTrendDaily, trendUnit, from, to));
             result.put("budget", scalar(db, "SELECT total_cents FROM budgets WHERE month=?", new String[]{from.substring(0, 7)}) / 100.0);
             result.put("selectedCategory", selected);
             result.put("categories", categories);
@@ -923,12 +924,14 @@ public final class Database extends SQLiteOpenHelper {
 
     private static void addCategoryTrend(
             Map<String, Map<String, Map<String, Long>>> categoryDaily,
+            Map<String, Map<String, Long>> kindTrendDaily,
             String kind,
             String rawName,
             String day,
             long amount,
             Map<String, String> parents) {
         if (amount == 0) return;
+        kindTrendDaily.computeIfAbsent(kind, ignored -> new TreeMap<>()).merge(day, amount, Long::sum);
         String leaf = displayCategory(rawName);
         String root = categoryRoot(leaf, parents);
         Map<String, Map<String, Long>> byCategory = categoryDaily.computeIfAbsent(kind, ignored -> new LinkedHashMap<>());
@@ -940,6 +943,7 @@ public final class Database extends SQLiteOpenHelper {
 
     private JSONArray categoryTrends(
             Map<String, Map<String, Map<String, Long>>> categoryDaily,
+            Map<String, Map<String, Long>> kindTrendDaily,
             String unit,
             String from,
             String toExclusive) throws JSONException {
@@ -947,6 +951,14 @@ public final class Database extends SQLiteOpenHelper {
         for (String kind : new String[]{"expense", "income"}) {
             Map<String, Map<String, Long>> byCategory = categoryDaily.get(kind);
             if (byCategory == null) continue;
+            Map<String, Long> combined = kindTrendDaily.get(kind);
+            if (combined != null) {
+                result.put(new JSONObject()
+                        .put("kind", kind)
+                        .put("category", "全部")
+                        .put("total", categoryTrendTotal(combined) / 100.0)
+                        .put("points", categoryTrendPoints(combined, unit, from, toExclusive)));
+            }
             List<Map.Entry<String, Map<String, Long>>> sorted = new ArrayList<>(byCategory.entrySet());
             sorted.sort((left, right) -> {
                 long leftTotal = categoryTrendTotal(left.getValue());

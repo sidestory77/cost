@@ -692,6 +692,10 @@ public final class DatabaseTest {
                 .put("account", "现金").put("merchant", "公司").put("category", "工资"));
 
         JSONArray trends = ledger.totals("2026-03-01", "2026-04-01", "").getJSONArray("categoryTrends");
+        JSONObject allExpense = find(trends, "category", "全部");
+        assertEquals("expense", allExpense.getString("kind"));
+        assertEquals(8, allExpense.getDouble("total"), 0.001);
+        assertEquals(10, find(allExpense.getJSONArray("points"), "date", "2026-03-02").getDouble("amount"), 0.001);
         JSONObject breakfast = find(trends, "category", "早餐");
         assertEquals("expense", breakfast.getString("kind"));
         assertEquals(8, breakfast.getDouble("total"), 0.001);
@@ -705,6 +709,13 @@ public final class DatabaseTest {
         assertEquals(100, salary.getDouble("total"), 0.001);
         assertEquals(100, find(salary.getJSONArray("points"), "date", "2026-03-05").getDouble("amount"), 0.001);
         assertEquals(0, find(salary.getJSONArray("points"), "date", "2026-03-06").getDouble("amount"), 0.001);
+        JSONObject allIncome = null;
+        for (int index = 0; index < trends.length(); index++) {
+            JSONObject trend = trends.getJSONObject(index);
+            if (trend.getString("kind").equals("income") && trend.getString("category").equals("全部")) allIncome = trend;
+        }
+        assertTrue(allIncome != null);
+        assertEquals(100, allIncome.getDouble("total"), 0.001);
     }
 
     @Test public void reimbursementOffsetsSpendingWithoutBecomingIncomeAndExclusionKeepsCashFlow() throws Exception {
