@@ -260,13 +260,6 @@ button.share-legend-row:active{background:var(--surface-soft)}
 .installment-row input[type=number]{width:100%;margin-top:5px}
 .installment-preview{margin:8px 0 0;color:var(--muted);font-size:10.5px;line-height:1.45}
 .recovery-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-.voice-panel{text-align:center;padding:10px 5px 18px}
-.voice-orb{width:84px;height:84px;margin:6px auto 17px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:34px;position:relative}
-.voice-orb::after{content:'';position:absolute;inset:-7px;border:2px solid var(--accent);border-radius:50%;opacity:.16;animation:voicePulse 1.5s ease-out infinite}
-@keyframes voicePulse{0%{transform:scale(.82);opacity:.35}80%,100%{transform:scale(1.18);opacity:0}}
-.voice-status{font-size:16px;font-weight:650;color:var(--ink)}
-.voice-transcript{min-height:42px;margin:11px 0 0;color:var(--muted);font-size:12px;line-height:1.55}
-.voice-privacy{margin:14px 0;color:var(--muted);font-size:10.5px}
 .close{background:#f0f1f3;border-radius:50%;height:32px;width:32px;font-size:22px;line-height:1}
 .quick-amount{display:flex;align-items:center;gap:15px;background:var(--paper);position:sticky;top:0;z-index:1;padding:4px 0 9px}
 .quick-amount .amount-input{flex:1;min-width:0;font-size:33px}
@@ -431,7 +424,7 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
 <div class="stats">
 <div class="stat"><span data-key="income">收入</span><b id="incomeAmount">¥0.00</b></div>
 <div class="stat"><span data-key="expense">支出</span><b id="expenseAmount">¥0.00</b></div></div><div class="budgetline"><div class="budget-head"><span data-key="budgetUse">月预算使用</span><span id="budgetCaption">未设置预算</span></div><div class="progress"><i id="budgetProgress"></i></div></div></div>
-<div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button><button class="action" onclick="openScreenshotImport()">▣ <span data-key="截图导入">截图导入</span></button><button class="action" onclick="openVoiceEntry()">◉ <span data-key="语音记账">语音记账</span></button><button class="action" onclick="openRefund()">↩ <span data-key="登记退款">登记退款</span></button><button class="action" onclick="openReimbursement()">✓ <span data-key="登记报销">登记报销</span></button></div>
+<div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button><button class="action" onclick="openScreenshotImport()">▣ <span data-key="截图导入">截图导入</span></button></div>
 <div class="section-head"><div class="section-title" data-key="categories">分类消费</div><button class="text-btn" onclick="navigate('reports')">查看报表 <span class="arrow">↗</span></button></div><div class="category-list" id="categoryRanking"></div>
 <div class="section-head home-account-head"><div class="section-title" data-key="accounts">账户</div><button class="text-btn" onclick="navigate('settings')">管理</button></div><div id="homeAccounts"></div>
 <div class="section-head home-category-head"><div class="section-title">分类预算</div></div><div class="category-list" id="categoryBudgetsHome"></div>

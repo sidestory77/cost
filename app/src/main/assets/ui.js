@@ -79,23 +79,8 @@
         '已从截图提取信息，请核对金额、时间和分类后保存。': 'Details were extracted from the screenshot. Check the amount, time, and category before saving.',
         '交易账单（Excel）': 'Transaction ledger (Excel)',
         '带表头、冻结首行和筛选，金额列可直接在 Excel 或 WPS 中计算。': 'Includes a header, frozen first row, filters, and numeric amount columns for Excel or WPS.',
-        '语音记账': 'Voice entry', '登记退款': 'Record refund', '登记报销': 'Record reimbursement',
-        '语音输入': 'Voice input', '说出消费内容': 'Say what you spent money on',
-        '例如：昨天在美团买午餐花了二十八块五。': 'For example: lunch at Meituan yesterday cost 28.5 yuan.',
-        '正在准备麦克风…': 'Preparing microphone…', '请开始说话': 'Start speaking', '正在听…': 'Listening…',
-        '正在整理记账内容…': 'Turning speech into an entry…', '点击再说一次': 'Try again',
-        '语音只在本机识别，不会上传录音。': 'Speech is recognized on this device. Recordings are not uploaded.',
-        '此设备没有可用的离线中文语音识别': 'Offline Chinese speech recognition is not available on this device',
-        '需要麦克风权限才能语音记账': 'Microphone permission is needed for voice entry',
-        '没有听清，请再说一次': 'I did not catch that. Please try again.',
-        '等待语音超时，请再说一次': 'Voice input timed out. Please try again.',
-        '此设备尚未安装离线中文语音': 'Offline Chinese speech is not installed on this device',
-        '语音识别没有完成，请再试一次': 'Voice recognition did not finish. Try again.',
-        '无法启动离线语音识别': 'Could not start offline speech recognition',
-        '无法整理语音记账内容': 'Could not prepare the voice entry',
-        '核对语音记账': 'Review voice entry', '已从语音整理信息，请核对后保存。': 'Details were extracted from speech. Check them before saving.',
-        '已识别语音，请核对后保存': 'Speech converted to an entry. Check it and save.', '已删除整个分期计划': 'Installment plan deleted',
-        '未识别到金额，请补充': 'Amount not found. Enter it manually.',
+        '登记退款': 'Record refund', '登记报销': 'Record reimbursement',
+        '已删除整个分期计划': 'Installment plan deleted',
         '可报销': 'Reimbursable', '标记为可报销消费，收到报销后可一键冲减': 'Mark a purchase as reimbursable and offset it when paid back',
         '不计入收支预算': 'Exclude from income, spending and budgets',
         '保留账户流水，但不计入报表、趋势、分类消费和预算': 'Keep the account transaction without counting it in reports, trends, categories or budgets',
@@ -305,13 +290,11 @@
         if (el('confirmImport')) native('cancelImport');
         const hasReceipt = !!el('receiptRef');
         const cancelCrop = !!backgroundDraft;
-        const cancelVoice = !!el('voiceStatus');
         const closesBulkForm = !!el('sheet').querySelector('#bulkValue,.bulk-summary');
         if (cancelCrop) {
             backgroundDraft = '';
             native('cancelBackgroundCrop');
         }
-        if (cancelVoice) native('cancelVoiceEntry');
         el('modal').className = 'modal-backdrop';
         el('sheet').innerHTML = '';
         if (closesBulkForm) setBulkActive('');
@@ -780,23 +763,6 @@
         toast(trText('选择账单截图'));
         native('pickScreenshot');
     };
-    window.openVoiceEntry = function () {
-        show('<div class="sheet-head"><h2>' + trText('语音记账') + '</h2><button class="close" onclick="closeModal()" aria-label="' + pick('关闭', 'Close') + '">×</button></div>' +
-            '<div class="voice-panel"><div class="voice-orb" aria-hidden="true">◉</div><div class="voice-status" id="voiceStatus">' + trText('正在准备麦克风…') + '</div>' +
-            '<p class="voice-transcript" id="voiceTranscript">' + trText('例如：昨天在美团买午餐花了二十八块五。') + '</p>' +
-            '<p class="voice-privacy">' + trText('语音只在本机识别，不会上传录音。') + '</p></div>' +
-            '<button class="save-btn" id="voiceRetry" hidden onclick="retryVoiceEntry()">' + trText('点击再说一次') + '</button>' +
-            '<button class="secondary-btn" onclick="cancelVoiceEntry()">' + trText('取消') + '</button>');
-        native('startVoiceEntry');
-    };
-    window.retryVoiceEntry = function () {
-        if (el('voiceStatus')) el('voiceStatus').textContent = trText('正在准备麦克风…');
-        if (el('voiceTranscript')) el('voiceTranscript').textContent = trText('例如：昨天在美团买午餐花了二十八块五。');
-        if (el('voiceRetry')) el('voiceRetry').hidden = true;
-        native('startVoiceEntry');
-    };
-    window.cancelVoiceEntry = () => closeModal();
-
     window.accountCard = function (account) {
         return '<button class="account-card" data-account="' + esc(account.name) + '" onclick="openAccount(this.dataset.account)"><span>' + esc(account.name) + '</span><b>' + (account.balance == null ? (currentLanguage() ? 'Not set' : '未设置') : money(account.balance)) + '</b></button>';
     };
@@ -1013,13 +979,10 @@
         splitExpanded = splitDraft.length >= 2;
         const heading = editing ? (editingPlan ? trText('分期消费') + ' · ' + item.installmentIndex + '/' + item.installmentCount : (currentLanguage() ? 'Edit' : '编辑')) :
             item.source === 'screenshot' ? trText('核对截图') :
-            item.source === 'voice' ? trText('核对语音记账') :
             item.source === 'refund' ? trText('登记退款') :
             item.source === 'reimbursement' ? trText('登记报销') : (currentLanguage() ? 'Add entry' : '记一笔');
         let entryNotice = '';
         if (item.source === 'screenshot') entryNotice = '<p class="screenshot-import-note">' + trText('已从截图提取信息，请核对金额、时间和分类后保存。') + '</p>';
-        else if (item.source === 'voice') entryNotice = '<p class="screenshot-import-note">' + trText('已从语音整理信息，请核对后保存。') +
-            (item.transcript ? '<br>“' + esc(item.transcript) + '”' : '') + '</p>';
         else if (item.source === 'refund' || kind === '退款') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
         else if (item.source === 'reimbursement' || kind === '报销') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
         else if (editingPlan) entryNotice = '<p class="entry-notice">' + trText('分期') + ' ' + item.installmentIndex + '/' + item.installmentCount +
@@ -2163,40 +2126,6 @@
                 entry(draft);
                 updateReceiptRetention();
                 toast(trText(draft.amount ? '已识别截图，请核对后保存' : '未识别到金额，请手动填写'));
-                break;
-            }
-            case 'voiceListening':
-            case 'voiceReady':
-                if (!el('voiceStatus')) break;
-                el('voiceStatus').textContent = trText('请开始说话');
-                break;
-            case 'voiceCapturing':
-                if (!el('voiceStatus')) break;
-                el('voiceStatus').textContent = trText('正在听…');
-                break;
-            case 'voicePartial':
-                if (!el('voiceStatus')) break;
-                el('voiceStatus').textContent = trText('正在听…');
-                el('voiceTranscript').textContent = '“' + value + '”';
-                break;
-            case 'voiceProcessing':
-                if (!el('voiceStatus')) break;
-                el('voiceStatus').textContent = trText('正在整理记账内容…');
-                break;
-            case 'voiceError':
-                if (!el('voiceStatus')) break;
-                el('voiceStatus').textContent = trText(value);
-                el('voiceTranscript').textContent = trText('点击再说一次');
-                el('voiceRetry').hidden = false;
-                toast(trText(value), true);
-                break;
-            case 'voiceParsed': {
-                if (!el('voiceStatus')) break;
-                const draft = JSON.parse(value);
-                draft.category = resolveScreenshotCategory(draft.category);
-                draft.account = draft.account || state.prefs.lastAccount || '';
-                entry(draft);
-                toast(trText(draft.amount ? '已识别语音，请核对后保存' : '未识别到金额，请补充'));
                 break;
             }
             case 'report': {
