@@ -438,7 +438,13 @@
             const options = Object.keys(appearanceNames).map(key => '<button class="appearance-option ' + (key === current ? 'active' : '') + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><span>' + trText(appearanceNames[key]) + '</span><b>' + (key === current ? '✓' : '') + '</b></button>').join('');
             panel = '<p class="settings-note">' + trText('选择风格') + '</p><div class="appearance-options">' + options + '</div>';
         } else if (appearanceTab === 'icons') {
-            const iconOptions = Object.keys(iconSetNames).map(key => '<button class="icon-style-option ' + (key === currentIconSet ? 'active' : '') + '" data-icon-set="' + key + '" onclick="setIconSet(\'' + key + '\')"><span class="icon-style-preview">' + iconPreviewCategories.map(([name, tone]) => '<span class="icon-preview-chip preview-' + key + '" data-tone="' + tone + '">' + categoryIcon(name, key) + '</span>').join('') + '</span><span>' + trText(iconSetNames[key]) + '</span></button>').join('');
+            const iconOptions = Object.keys(iconSetNames).map(key => {
+                const name = trText(iconSetNames[key]);
+                return '<button class="icon-style-option ' + (key === currentIconSet ? 'active' : '') + '" data-icon-set="' + key +
+                    '" aria-label="' + esc(name) + '" title="' + esc(name) + '" onclick="setIconSet(\'' + key + '\')"><span class="icon-style-preview">' +
+                    iconPreviewCategories.map(([category, tone]) => '<span class="icon-preview-chip preview-' + key + '" data-tone="' + tone + '">' +
+                        categoryIcon(category, key) + '</span>').join('') + '</span></button>';
+            }).join('');
             panel = '<p class="settings-note">' + trText('图标风格') + '</p><div class="icon-style-options">' + iconOptions + '</div>';
         } else if (appearanceTab === 'background') {
             const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
