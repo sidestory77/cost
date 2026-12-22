@@ -264,7 +264,7 @@ public final class MainActivity extends Activity {
         pendingExportKind = kind;
         pendingExportMime = xlsx ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 : csv ? "text/csv" : "application/json";
-        pendingExportName = (xlsx ? "拾账-交易账单-" : csv ? "拾账-交易明细-" : "拾账-数据备份-")
+        pendingExportName = (xlsx ? "cost-交易账单-" : csv ? "cost-交易明细-" : "cost-数据备份-")
                 + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")) + (xlsx ? ".xlsx" : csv ? ".csv" : ".json");
         runOnUiThread(() -> {
             if (webView == null || isFinishing()) return;

@@ -10,7 +10,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_ledger"
         android:roundIcon="@drawable/ic_ledger"
-        android:label="拾账"
+        android:label="cost"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity

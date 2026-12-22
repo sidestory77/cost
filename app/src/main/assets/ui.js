@@ -1,6 +1,6 @@
 (function () {
     const translations = {
-        '拾账': 'Pocket Ledger', '首页': 'Home', '交易': 'Transactions', '记一笔': 'Add entry', '报表': 'Reports', '设置': 'Settings',
+        'cost': 'cost', '首页': 'Home', '交易': 'Transactions', '记一笔': 'Add entry', '报表': 'Reports', '设置': 'Settings',
         '交易记录': 'Transactions', '收支报表': 'Reports', '分类消费': 'By category', '账户': 'Accounts', '管理': 'Manage',
         '导入微信账单': 'Import WeChat bill', '添加账户': 'Add account', '账户余额': 'Account balance', '当前余额': 'Current balance',
         '留空表示未设置': 'Leave blank to keep unset', '所属大类（可选）': 'Group (optional)',
@@ -49,12 +49,12 @@
         '可在“设置 → 月度预算 / 分类预算”中设置。': 'Set monthly and category budgets in Settings.',
         '该分类未设置预算': 'No budget is set for this category',
         '可在“设置 → 分类预算”中填写。': 'Set it in Settings → Category budgets.',
-        '欢迎使用拾账': 'Welcome to Pocket Ledger', '开始使用': 'Get started',
+        '欢迎使用 cost': 'Welcome to cost', '开始使用': 'Get started',
         '个性化界面': 'Personalize the interface', '更换背景图片': 'Change background',
         '导入一张背景图片，再拖动滑块调整卡片透明度，预览会同步变化。': 'Choose a background, then adjust card opacity. The preview updates as you move the slider.',
         '界面预览': 'Interface preview', '卡片预览': 'Card preview',
         '稍后可在“设置 → 外观与背景”中继续修改。': 'You can change this later in Settings → Appearance.',
-        '在微信按下面的路径导出账单，再回到拾账首页点击“导入微信账单”。': 'Export the bill in WeChat using the path below, then tap Import WeChat bill on the Home screen.',
+        '在微信按下面的路径导出账单，再回到 cost 首页点击“导入微信账单”。': 'Export the bill in WeChat using the path below, then tap Import WeChat bill on the Home screen.',
         '微信账单导出路径': 'WeChat bill export path', '微信': 'WeChat', '我': 'Me', '服务': 'Services',
         '钱包': 'Wallet', '账单': 'Bills', '右上角 → 下载账单': 'Top right → Download bill',
         '用于个人对账': 'For personal reconciliation',
@@ -332,7 +332,7 @@
     };
     function updateLanguage() {
         document.documentElement.lang = pick('zh-CN', 'en');
-        document.title = trText('拾账');
+        document.title = trText('cost');
         document.querySelectorAll('[data-key]').forEach(element => {
             element.textContent = trText(labels[element.dataset.key] || element.dataset.key);
         });
@@ -2275,7 +2275,7 @@
                 const token = id + '-' + percent / 100;
                 if (sent[token] || Math.round(spent * 100) * 100 < Math.round(limit * 100) * percent) continue;
                 const body = label + pick('预算已使用 ', ' budget used · ') + percent + '%';
-                if (native('notifyBudget', trText('拾账'), body)) {
+                if (native('notifyBudget', 'cost', body)) {
                     sent[token] = true;
                     localStorage.setItem(key, JSON.stringify(sent));
                 }
@@ -2431,7 +2431,7 @@
         const opacity = normalizedPanelOpacity(state.prefs.panelOpacity);
         const background = state.prefs.backgroundImage ? trText('当前背景已导入') : trText('未设置背景图片');
         const wechatImportSteps = ['微信', '我', '服务', '钱包', '账单', '右上角 → 下载账单', '用于个人对账'];
-        show('<div class="sheet-head"><h2>' + trText('欢迎使用拾账') + '</h2><button class="close" onclick="finishWelcome()" aria-label="' +
+        show('<div class="sheet-head"><h2>' + trText('欢迎使用 cost') + '</h2><button class="close" onclick="finishWelcome()" aria-label="' +
             pick('关闭', 'Close') + '">×</button></div>' +
             '<p class="welcome-intro" id="intro">' + trText('所有数据仅保存在本机。你可以稍后再添加账户、预算或导入微信账单。') + '</p>' +
             '<div class="welcome-language"><label for="lang">' + trText('界面语言') + '</label>' +
@@ -2448,7 +2448,7 @@
             '<div class="appearance-opacity-scale"><span>' + trText('更透') + '</span><span>' + trText('更清晰') + '</span></div>' +
             '<p class="appearance-opacity-note">' + trText('数值越低，背景越明显；0% 时卡片底色完全透明，文字、图标和按钮仍保留。') + '</p></div></section>' +
             '<section class="welcome-import-guide"><h3>' + trText('导入微信账单') + '</h3>' +
-            '<p>' + trText('在微信按下面的路径导出账单，再回到拾账首页点击“导入微信账单”。') + '</p>' +
+            '<p>' + trText('在微信按下面的路径导出账单，再回到 cost 首页点击“导入微信账单”。') + '</p>' +
             '<ol class="welcome-import-steps" aria-label="' + trText('微信账单导出路径') + '">' +
             wechatImportSteps.map(step => '<li>' + trText(step) + '</li>').join('') + '</ol></section>' +
             '<button class="save-btn" id="start" onclick="finishWelcome()">' + trText('开始使用') + '</button>' +
