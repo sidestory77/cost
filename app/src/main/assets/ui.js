@@ -435,7 +435,12 @@
             '<button class="appearance-tab ' + (key === appearanceTab ? 'active' : '') + '" role="tab" aria-selected="' + (key === appearanceTab ? 'true' : 'false') + '" data-appearance-tab="' + key + '" onclick="openAppearance(\'' + key + '\')">' + trText(appearanceTabNames[key]) + '</button>').join('');
         let panel = '';
         if (appearanceTab === 'theme') {
-            const options = Object.keys(appearanceNames).map(key => '<button class="appearance-option ' + (key === current ? 'active' : '') + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><span>' + trText(appearanceNames[key]) + '</span><b>' + (key === current ? '✓' : '') + '</b></button>').join('');
+            const options = Object.keys(appearanceNames).map(key => {
+                const name = trText(appearanceNames[key]);
+                return '<button class="appearance-option ' + (key === current ? 'active' : '') + '" aria-label="' + esc(name) + '" title="' +
+                    esc(name) + '" onclick="setAppearance(\'' + key + '\')"><span class="appearance-swatch appearance-' + key + '"></span><b>' +
+                    (key === current ? '✓' : '') + '</b></button>';
+            }).join('');
             panel = '<p class="settings-note">' + trText('选择风格') + '</p><div class="appearance-options">' + options + '</div>';
         } else if (appearanceTab === 'icons') {
             const iconOptions = Object.keys(iconSetNames).map(key => {
