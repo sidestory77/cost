@@ -11,6 +11,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -53,6 +55,12 @@ public final class MainActivity extends Activity {
     private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
     private static final String APP_URL = "file:///android_asset/index.html";
+    private static final String EXTERNAL_STORAGE_DOCUMENTS = "com.android.externalstorage.documents";
+    private static final String[] WECHAT_BILL_DIRECTORIES = {
+            "Android/media/com.tencent.mm/MicroMsg/Download",
+            "Android/data/com.tencent.mm/MicroMsg/Download",
+            "Tencent/MicroMsg/Download"
+    };
 
     private WebView webView;
     private Database database;
@@ -204,12 +212,27 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private Uri wechatBillDirectory() {
+        java.io.File storage = Environment.getExternalStorageDirectory();
+        for (String relative : WECHAT_BILL_DIRECTORIES) {
+            if (storage != null && new java.io.File(storage, relative).isDirectory()) {
+                return DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_DOCUMENTS, "primary:" + relative);
+            }
+        }
+        return DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_DOCUMENTS, "primary:" + WECHAT_BILL_DIRECTORIES[0]);
+    }
+
     private void openPicker(int request, String mime) {
+        openPicker(request, mime, null);
+    }
+
+    private void openPicker(int request, String mime, Uri initialDirectory) {
         runOnUiThread(() -> {
             if (webView == null || isFinishing()) return;
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType(mime);
+            if (initialDirectory != null) intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialDirectory);
             try {
                 startActivityForResult(intent, request);
             } catch (ActivityNotFoundException error) {
@@ -369,7 +392,7 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void importFile() {
-            openPicker(PICK_XLSX, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            openPicker(PICK_XLSX, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", wechatBillDirectory());
         }
 
         @JavascriptInterface public void confirmImport() {

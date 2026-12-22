@@ -516,7 +516,7 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
     <div class="search-row">
     <div class="tx-search" role="search">
         <span class="search-icon" aria-hidden="true"></span>
-        <input type="search" id="txSearch" autocomplete="off" enterkeyhint="search" aria-label="搜索交易" aria-controls="transactionList">
+        <input type="text" id="txSearch" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="搜索交易" aria-controls="transactionList">
         <button id="clearSearch" aria-label="清空搜索" onclick="clearSearch()" hidden>×</button>
     </div>
     <button id="transactionDates" aria-haspopup="dialog" onclick="openTransactionDates()">交易时间</button>

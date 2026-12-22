@@ -280,6 +280,7 @@
     let pendingDelete = null, restoring = false, importing = false, imageTarget = null, toastTimer, backgroundDraft = '';
     let currentReport = '';
     let txQuery = '', choosing = false, visibleTransactions = 100, pendingBulk = null, bulkSubmitting = false, bulkField = '', bulkActiveField = '', searchComposing = false;
+    let searchCompositionBase = '', searchCompositionDraft = '';
     let transactionFrom = '', transactionTo = '';
     let customReportRange = null;
     let reportReturnScrollY = 0, restoreReportScroll = false;
@@ -1480,6 +1481,9 @@
     window.clearSearch = function () {
         selection.clear();
         setBulkActive('');
+        searchComposing = false;
+        searchCompositionBase = '';
+        searchCompositionDraft = '';
         txQuery = '';
         visibleTransactions = 100;
         el('txSearch').value = '';
@@ -2695,13 +2699,40 @@
             if (!document.hidden) refreshColorMode();
         });
         window.addEventListener('focus', refreshColorMode);
-        el('txSearch').addEventListener('compositionstart', () => { searchComposing = true; });
-        el('txSearch').addEventListener('compositionend', event => {
+        const searchInput = el('txSearch');
+        function rememberSearchComposition(value) {
+            searchCompositionDraft = value;
+            // Keep any unrelated redraw from replacing text the IME is still showing.
+            txQuery = value;
+        }
+        function finishSearchComposition(value) {
+            const endValue = value == null ? searchInput.value : value;
+            const recovered = endValue === searchCompositionBase && searchCompositionDraft !== searchCompositionBase
+                ? searchCompositionDraft
+                : endValue;
             searchComposing = false;
-            searchTransactions(event.target.value);
+            searchCompositionBase = '';
+            searchCompositionDraft = '';
+            searchTransactions(recovered);
+        }
+        searchInput.addEventListener('compositionstart', event => {
+            searchComposing = true;
+            searchCompositionBase = event.target.value;
+            searchCompositionDraft = event.target.value;
         });
-        el('txSearch').addEventListener('input', event => {
-            if (!searchComposing) searchTransactions(event.target.value);
+        searchInput.addEventListener('compositionupdate', event => {
+            rememberSearchComposition(event.target.value);
+        });
+        searchInput.addEventListener('compositionend', event => {
+            finishSearchComposition(event.target.value);
+        });
+        searchInput.addEventListener('input', event => {
+            if (searchComposing) rememberSearchComposition(event.target.value);
+            else searchTransactions(event.target.value);
+        });
+        searchInput.addEventListener('blur', event => {
+            if (searchComposing) finishSearchComposition(searchCompositionDraft);
+            else searchTransactions(event.target.value);
         });
         if (window.Ledger) native('ready');
         else render();
