@@ -679,6 +679,30 @@ public final class DatabaseTest {
         assertEquals(0, futureOnly.getJSONArray("assetTrend").length());
     }
 
+    @Test public void netAssetTrendDeductsOutstandingStartedInstallmentsAsLiabilities() throws Exception {
+        ledger.addAccount("现金", 100000L, "2026-01-01");
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        ledger.saveTransaction(expense("started-installment", today.toString(), 100)
+                .put("installmentCount", 4));
+
+        // One quarter is paid today. The other three quarters remain a liability even though they
+        // will not be deducted from the account balance until their due dates.
+        assertBalance("现金", 975);
+        JSONObject report = ledger.totals(today.minusDays(1).toString(), today.plusDays(1).toString(), "");
+        assertEquals(975, report.getDouble("balance"), 0.001);
+        JSONArray points = report.getJSONArray("assetTrend");
+        assertEquals(today.minusDays(1).toString(), points.getJSONObject(0).getString("key"));
+        assertEquals(1000, points.getJSONObject(0).getDouble("balance"), 0.001);
+        assertEquals(today.toString(), points.getJSONObject(1).getString("key"));
+        assertEquals(900, points.getJSONObject(1).getDouble("balance"), 0.001);
+
+        String futureStart = today.plusMonths(2).toString();
+        ledger.saveTransaction(expense("future-installment", futureStart, 60).put("installmentCount", 3));
+        JSONObject futurePlan = ledger.totals(today.toString(), today.plusDays(1).toString(), "");
+        // A plan whose first period is still in the future has not started and is not a present debt.
+        assertEquals(900, futurePlan.getJSONArray("assetTrend").getJSONObject(0).getDouble("balance"), 0.001);
+    }
+
     @Test public void categoryTrendsSeparateEveryExpenseAndIncomeCategoryForDailyBuckets() throws Exception {
         ledger.addAccount("现金", 100000L, "2026-01-01");
         ledger.addCategory("工资", "");

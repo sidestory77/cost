@@ -1077,12 +1077,26 @@ public final class Database extends SQLiteOpenHelper {
         points.put(new JSONObject()
                 .put("key", key)
                 .put("date", closingDay.toString())
-                .put("balance", balanceAt(db, closingDay.plusDays(1).toString()) / 100.0));
+                .put("balance", netAssetAt(db, closingDay.plusDays(1).toString()) / 100.0));
     }
 
     private LocalDate reportDay(String value) {
         String day = value.length() >= 10 ? value.substring(0, 10) : value;
         return LocalDate.parse(day);
+    }
+
+    private long netAssetAt(SQLiteDatabase db, String toExclusive) {
+        String boundary = reportUsesCurrentBalance(toExclusive)
+                ? LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1).toString()
+                : toExclusive;
+        return balanceAt(db, boundary) - outstandingInstallmentsAt(db, boundary);
+    }
+
+    private long outstandingInstallmentsAt(SQLiteDatabase db, String boundary) {
+        String sql = "SELECT COALESCE(SUM(r.amount_cents),0) FROM transactions r " +
+                "WHERE r.installment_plan<>'' AND r.date>=? AND EXISTS(" +
+                "SELECT 1 FROM transactions started WHERE started.installment_plan=r.installment_plan AND started.date<?)";
+        return scalar(db, sql, new String[]{boundary, boundary});
     }
 
     private long balanceAt(SQLiteDatabase db, String toExclusive) {
