@@ -105,11 +105,11 @@
         '报销进度': 'Reimbursement progress', '不计收支': 'Excluded',
         '本月': 'This month', '共': 'of', '期': 'periods', '首期': 'First',
         '每期约': 'About', '末期': 'Final',
-        '资产趋势': 'Asset trend', '平均值': 'Average',
+        '净资产趋势': 'Net asset trend', '净资产': 'Net assets', '平均值': 'Average',
         '请先为全部账户设置余额': 'Set a balance for every account first',
-        '此范围暂无已发生的资产数据': 'No completed asset history in this range',
-        '点击资产趋势图查看余额': 'Tap the asset trend to view a balance',
-        '资产趋势图，点击或使用方向键查看余额': 'Asset trend. Tap or use the arrow keys to view a balance',
+        '此范围暂无已发生的净资产数据': 'No completed net asset history in this range',
+        '点击净资产趋势图查看净资产': 'Tap the net asset trend to view net assets',
+        '净资产趋势图，点击或使用方向键查看净资产': 'Net asset trend. Tap or use the arrow keys to view net assets',
         '单类趋势': 'Category trend', '消费趋势': 'Spending trend', '收入趋势': 'Income trend',
         '类别': 'Category', '点击趋势图查看金额': 'Tap the trend to view an amount',
         '单类趋势图，点击或使用方向键查看金额': 'Category trend. Tap or use the arrow keys to view an amount',
@@ -1953,13 +1953,13 @@
         if (!points.length) {
             richTrendContexts.delete('asset');
             richTrendSelections.delete('asset');
-            return '<div class="empty">' + esc(trText('此范围暂无已发生的资产数据')) + '</div>';
+            return '<div class="empty">' + esc(trText('此范围暂无已发生的净资产数据')) + '</div>';
         }
         return renderRichTrend('asset', {
             unit: data.assetTrendUnit || 'day',
             points: points.map(point => ({key: String(point.key), date: point.date, value: Number(point.balance || 0)})),
-            title: '资产趋势', valueLabel: '账户余额', color: 'var(--chart-expense)',
-            idle: '点击资产趋势图查看余额', ariaLabel: '资产趋势图，点击或使用方向键查看余额'
+            title: '净资产趋势', valueLabel: '净资产', color: 'var(--chart-expense)',
+            idle: '点击净资产趋势图查看净资产', ariaLabel: '净资产趋势图，点击或使用方向键查看净资产'
         });
     }
     function seriesControls(kind, categories, hasExpense, hasIncome) {
