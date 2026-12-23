@@ -8,12 +8,9 @@ android {
         applicationId "com.lin.ledger"
         minSdk 26
         targetSdk 35
-        versionCode 30
-        versionName "1.5.21"
+        versionCode 31
+        versionName "1.5.22"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            abiFilters "arm64-v8a"
-        }
     }
 
     sourceSets {
@@ -23,7 +20,6 @@ android {
 
 dependencies {
     implementation "androidx.core:core:1.15.0"
-    implementation platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")
     androidTestImplementation "androidx.test:runner:1.6.2"
     androidTestImplementation "junit:junit:4.13.2"
 }
