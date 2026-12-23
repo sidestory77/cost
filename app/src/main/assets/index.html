@@ -302,7 +302,6 @@ button.share-legend-row:active{background:var(--surface-soft)}
 .sheet{background:var(--paper);width:min(600px,100%);max-height:90vh;overflow:auto;border-radius:25px 25px 0 0;padding:19px 19px max(20px,env(safe-area-inset-bottom))}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
 .sheet-head h2{font-size:19px;margin:0}
-.screenshot-import-note{margin:-6px 0 10px;padding:9px 11px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:11px;line-height:1.5}
 .entry-notice{margin:-6px 0 10px;padding:9px 11px;border-radius:10px;background:var(--surface-soft);color:var(--muted);font-size:11px;line-height:1.5}
 .entry-options{display:grid;gap:8px;margin:11px 0}
 .option-toggle{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-size:12px;line-height:1.45}
@@ -506,7 +505,7 @@ body[data-color-mode="night"].has-user-background{--panel:rgba(23,29,39,var(--pa
 <div class="stats">
 <div class="stat"><span data-key="income">收入</span><b id="incomeAmount">¥0.00</b></div>
 <div class="stat"><span data-key="expense">支出</span><b id="expenseAmount">¥0.00</b></div></div><div class="budgetline"><div class="budget-head"><span data-key="budgetUse">月预算使用</span><span id="budgetCaption">未设置预算</span></div><div class="progress"><i id="budgetProgress"></i></div></div></div>
-<div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button><button class="action" onclick="openScreenshotImport()">▣ <span data-key="截图导入">截图导入</span></button></div>
+<div class="actions"><button class="action" onclick="openImport()">⇧ <span data-key="importWx">导入微信账单</span></button><button class="action" onclick="openEntry()">＋ <span data-key="addEntry">记一笔</span></button></div>
 <div class="section-head"><div class="section-title" data-key="categories">分类消费</div><button class="text-btn" onclick="navigate('reports')">查看报表 <span class="arrow">↗</span></button></div><div class="category-list" id="categoryRanking"></div>
 <div class="section-head home-account-head"><div class="section-title" data-key="accounts">账户</div><button class="text-btn" onclick="navigate('settings')">管理</button></div><div id="homeAccounts"></div>
 <div class="section-head home-category-head"><div class="section-title">分类预算</div></div><div class="category-list" id="categoryBudgetsHome"></div>

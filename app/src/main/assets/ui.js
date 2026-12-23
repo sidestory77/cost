@@ -89,10 +89,6 @@
         '消费占比': 'Spending share', '按大类汇总': 'By main category', '按小类展开': 'By subcategory',
         '暂无分类支出': 'No spending', '正向分类金额': 'Positive category totals',
         '环形图按正向分类金额展示占比': 'The ring chart shows shares using positive category totals.',
-        '核对截图': 'Review screenshot', '截图导入': 'Import screenshot', '选择账单截图': 'Choose a bill screenshot',
-        '正在识别截图…': 'Reading screenshot…', '已识别截图，请核对后保存': 'Screenshot read. Check the fields and save.',
-        '未识别到金额，请手动填写': 'Amount not found. Enter it manually.',
-        '已从截图提取信息，请核对金额、时间和分类后保存。': 'Details were extracted from the screenshot. Check the amount, time, and category before saving.',
         '交易账单（Excel）': 'Transaction ledger (Excel)',
         '带表头、冻结首行和筛选，金额列可直接在 Excel 或 WPS 中计算。': 'Includes a header, frozen first row, filters, and numeric amount columns for Excel or WPS.',
         '登记退款': 'Record refund', '登记报销': 'Record reimbursement',
@@ -810,10 +806,6 @@
     }
     window.openEntry = () => entry({});
     window.openImport = () => native('importFile');
-    window.openScreenshotImport = () => {
-        toast(trText('选择账单截图'));
-        native('pickScreenshot');
-    };
     window.accountCard = function (account) {
         return '<button class="account-card" data-account="' + esc(account.name) + '" onclick="openAccount(this.dataset.account)"><span>' + esc(account.name) + '</span><b>' + (account.balance == null ? (currentLanguage() ? 'Not set' : '未设置') : money(account.balance)) + '</b></button>';
     };
@@ -953,22 +945,6 @@
         imageTarget = el('receiptRef');
         native('chooseImage');
     };
-    function resolveScreenshotCategory(value) {
-        const name = String(value || '').trim();
-        if (!name) return '';
-        if ((state.categories || []).some(category => category.name === name)) return name;
-        const root = (state.categories || []).find(category => !category.parent
-            && (category.name.includes(name) || name.includes(category.name)));
-        return root ? root.name : '';
-    }
-    function resolveScreenshotAccount(hint) {
-        const value = String(hint || '').trim();
-        if (!value) return '';
-        const names = (state.accounts || []).map(account => account.name);
-        if (names.includes(value)) return value;
-        const matched = names.find(name => name.includes(value) || value.includes(name));
-        return matched || state.prefs.lastAccount || '';
-    }
     function recoveryRemainingCents(original, ignoreId) {
         if (!original || original.kind !== '支出') return 0;
         const originalCents = Math.round(Number(original.amount || 0) * 100);
@@ -1029,12 +1005,10 @@
         splitDraft = Array.isArray(item.splits) ? item.splits.map(part => ({category: part.category || '', amount: part.amount, note: part.note || ''})) : [];
         splitExpanded = splitDraft.length >= 2;
         const heading = editing ? (editingPlan ? trText('分期消费') + ' · ' + item.installmentIndex + '/' + item.installmentCount : (currentLanguage() ? 'Edit' : '编辑')) :
-            item.source === 'screenshot' ? trText('核对截图') :
             item.source === 'refund' ? trText('登记退款') :
             item.source === 'reimbursement' ? trText('登记报销') : (currentLanguage() ? 'Add entry' : '记一笔');
         let entryNotice = '';
-        if (item.source === 'screenshot') entryNotice = '<p class="screenshot-import-note">' + trText('已从截图提取信息，请核对金额、时间和分类后保存。') + '</p>';
-        else if (item.source === 'refund' || kind === '退款') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
+        if (item.source === 'refund' || kind === '退款') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
         else if (item.source === 'reimbursement' || kind === '报销') entryNotice = '<p class="entry-notice">' + trText('退款或报销会沿用原消费的分类') + ' · ' + trText('请核对原消费日期和剩余可退报金额') + '</p>';
         else if (editingPlan) entryNotice = '<p class="entry-notice">' + trText('分期') + ' ' + item.installmentIndex + '/' + item.installmentCount +
             ' · ' + trText('分期总额') + ' ' + money(item.installmentTotal || item.amount) + '</p>';
@@ -2569,19 +2543,6 @@
                 renderCategoryBudgets();
                 checkBudgetAlerts();
                 break;
-            case 'screenshotProcessing':
-                imageTarget = null;
-                toast(trText('正在识别截图…'));
-                break;
-            case 'screenshotParsed': {
-                const draft = JSON.parse(value);
-                draft.category = resolveScreenshotCategory(draft.category);
-                draft.account = resolveScreenshotAccount(draft.accountHint);
-                entry(draft);
-                updateReceiptRetention();
-                toast(trText(draft.amount ? '已识别截图，请核对后保存' : '未识别到金额，请手动填写'));
-                break;
-            }
             case 'report': {
                 const data = JSON.parse(value);
                 if (page === 'reports' && currentReport === JSON.stringify([data.from, data.to, data.selectedCategory])) renderReport(data);

@@ -6,7 +6,6 @@ import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -51,7 +50,6 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_CSV = 54;
     private static final int EXPORT_JSON = 55;
     private static final int EXPORT_XLSX = 56;
-    private static final int PICK_SCREENSHOT = 57;
     private static final int POST_BUDGET_NOTIFICATIONS = 61;
     private static final String RECEIPT_PREFIX = "https://appassets.androidplatform.net/receipt/";
     private static final String APP_URL = "file:///android_asset/index.html";
@@ -549,8 +547,6 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void chooseBackgroundImage() { openBackgroundPicker(); }
 
-        @JavascriptInterface public void pickScreenshot() { openGalleryPicker(PICK_SCREENSHOT); }
-
         @JavascriptInterface public void cancelBackgroundCrop() {
             runTask(() -> pendingBackground = null);
         }
@@ -606,35 +602,6 @@ public final class MainActivity extends Activity {
                 pendingBackground = receipts.importImage(uri);
                 send("backgroundSource", pendingBackground);
             }, "无法读取这张背景图片。");
-        } else if (requestCode == PICK_SCREENSHOT) {
-            runTask(() -> {
-                send("screenshotProcessing", "");
-                String token = receipts.importImage(uri);
-                pendingReceipt = token;
-                String recognized = "";
-                Bitmap bitmap = receipts.readBitmap(token);
-                try {
-                    recognized = ScreenshotRecognizer.recognize(bitmap);
-                } catch (Exception unavailable) {
-                    recognized = "";
-                } finally {
-                    bitmap.recycle();
-                }
-                ScreenshotParser.Draft draft = ScreenshotParser.parse(recognized,
-                        java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
-                JSONObject result = new JSONObject();
-                result.put("source", "screenshot");
-                result.put("receiptUri", token);
-                result.put("amount", draft.amount);
-                result.put("date", draft.date);
-                result.put("kind", draft.kind);
-                result.put("merchant", draft.merchant);
-                result.put("product", draft.product);
-                result.put("category", draft.category);
-                result.put("accountHint", draft.accountHint);
-                result.put("recognized", !recognized.trim().isEmpty());
-                send("screenshotParsed", result.toString());
-            }, "无法读取这张截图。");
         }
     }
 

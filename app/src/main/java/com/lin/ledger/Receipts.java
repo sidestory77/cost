@@ -99,13 +99,6 @@ final class Receipts {
         }
     }
 
-    synchronized Bitmap readBitmap(String token) throws IOException {
-        if (token == null || !TOKEN.matcher(token).matches()) throw new IOException("Invalid receipt image");
-        File file = new File(directory, token);
-        if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Receipt image is missing");
-        return decode(file);
-    }
-
     private void copySource(Uri uri, File source) throws IOException {
         try (InputStream in = resolver.openInputStream(uri);
              FileOutputStream out = new FileOutputStream(source)) {
