@@ -1,0 +1,53 @@
+import groovy.json.JsonSlurper
+
+plugins { id "com.android.application" }
+
+def costVersion = new JsonSlurper().parse(rootProject.file("version.json"))
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+android {
+    namespace "com.lin.ledger"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.lin.ledger"
+        minSdk 26
+        targetSdk 35
+        versionCode costVersion.androidVersionCode as int
+        versionName costVersion.appVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    sourceSets {
+        main.assets.srcDirs = ["src/main/assets"]
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            release {
+                storeFile rootProject.file(keystoreProperties["storeFile"])
+                storePassword keystoreProperties["storePassword"]
+                keyAlias keystoreProperties["keyAlias"]
+                keyPassword keystoreProperties["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.core:core:1.15.0"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "junit:junit:4.13.2"
+}
